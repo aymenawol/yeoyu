@@ -1,0 +1,27 @@
+# Video and raw footage live on the team drive, not in git
+*.mp4
+*.mov
+*.avi
+*.mkv
+data/raw/
+
+# Model weights (downloaded on first run)
+*.pt
+*.onnx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Secrets and local files
+.env
+.env.*
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+{
+  "clip": "lv-example-01",
+  "fps": 30,
+  "crosswalk": { "length_m": 24.0, "width_m": 4.0 },
+  "frames": [
+    {
+      "t": 12.40,
+      "people": [
+        { "id": 7, "pos_m": 8.2, "lateral_m": 1.1, "speed_mps": 0.85, "dir": 1, "in_crosswalk": true, "conf": 0.88 },
+        { "id": 9, "pos_m": 17.5, "lateral_m": 2.6, "speed_mps": 1.35, "dir": -1, "in_crosswalk": true, "conf": 0.93 }
+      ]
+    }
+  ]
+}
