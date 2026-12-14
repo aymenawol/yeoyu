@@ -1,9 +1,13 @@
-# Video and raw footage live on the team drive, not in git
+# Data, video and generated results stay out of git
+data/raw/
+data/tracks/*
+!data/tracks/.gitkeep
+results/
+demo/
 *.mp4
 *.mov
 *.avi
 *.mkv
-data/raw/
 
 # Model weights (downloaded on first run)
 *.pt
@@ -14,14 +18,13 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.pytest_cache/
+.hypothesis/
+*.egg-info/
 
-# Node
-node_modules/
-dist/
-.vite/
-
-# Secrets and local files
+# Secrets and local-only files
 .env
 .env.*
+CLAUDE.local.md
 .DS_Store
 Thumbs.db

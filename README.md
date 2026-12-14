@@ -6,55 +6,51 @@ Project title: *AI-Powered Integrated Traffic Signal Optimization System*.
 ## The problem
 
 Crosswalk signals are timed for an average walker. Older people, wheelchair users, people with
-canes or strollers, and children often walk slower than that, so the light changes while they are
-still in the road. Las Vegas is one of the most dangerous U.S. metros for pedestrians, and in Korea
-older people make up a large share of pedestrian deaths. Existing "smart" signals mostly count
-cars to cut congestion; they do not look at who is actually crossing.
+canes or strollers, and children are often slower, so the light changes while they are still in the
+road. Cameras that add a few seconds for slow walkers already exist in some Korean cities and a
+Las Vegas pilot, but they only ever add time, so drivers pay for it on every cycle.
 
 ## What we are building
 
-A crosswalk signal that adapts to the people in it:
+A crosswalk signal whose timing moves both ways:
 
-1. **See** — a camera and an AI vision model (YOLO detection + tracking) follow each person on the
-   crosswalk and measure how fast they are walking.
-2. **Decide** — if someone will not reach the far curb before the light changes, the signal adds a
-   few seconds, up to a safe cap. If nobody needs it, drivers do not wait.
-3. **Recommend** — over time, crosswalks where extra time keeps hitting the cap are flagged for a
-   physical fix (pedestrian refuge island, curb extensions to shorten the crossing, or a head start
-   for walkers), because timing alone cannot make them safe.
+- **More time when someone needs it.** A camera and AI vision model track each person and their
+  walking speed. If someone will not reach the far curb in time, the signal adds seconds, up to a cap.
+- **Time back when nobody needs it.** An empty waiting zone means no walk phase; an empty crosswalk
+  ends the walk early. Small groups are gathered so one walk phase serves several people.
+- **A fix list for the city.** Crosswalks where the extra time keeps running out are flagged for a
+  physical change, such as a refuge island or a shorter crossing.
+- **Safe by default.** Rules a traffic engineer can audit make every decision, and the signal falls
+  back to normal timing whenever the camera is unsure.
 
-We prove it two ways:
+## How we prove it
 
-- **Real video:** the vision model running on crosswalk footage from Las Vegas and Daejeon.
-- **Simulation:** a 2D intersection that runs the same simulated hours under three controllers —
-  fixed timing, push-button (actuated), and our adaptive controller — and compares how many people
-  are left in the road, the safety margin, and the delay added for cars.
+- **Simulation.** One crosswalk, many situations (night, rush hour, senior zone, school release,
+  tourist crowds, bad sensing), five controllers from today's fixed signal to ours, 30 runs each,
+  under Korean and US timing rules. Main measures: people left in the road at red, and delay for cars.
+- **Real people.** Public drone recordings of real intersections are replayed through the controller
+  to show what it would have done, and used to calibrate the simulator.
+- **Camera demo.** The vision model running on a real crosswalk clip, showing each person's speed and
+  whether they will make it.
 
-## How the repo is laid out
+## Layout
 
-One repo, two parts that meet at a small JSON file format:
+| Path | What | Owner |
+|---|---|---|
+| `src/crosswalk/types.py`, `config/profiles.yaml` | Shared interfaces and timing rules | Both |
+| `src/crosswalk/controller/`, `sim/`, `experiments.py`, `fix_report.py` | Signal controllers, simulator, experiments, fix report | Aymen |
+| `src/crosswalk/data/`, `shadow.py`, `vision/`, `viewer/` | Public data, replay of real people, camera pipeline, replay viewer | Andre |
+| `docs/plan.md` | Full technical plan | Both |
+| `CLAUDE.md`, `DECISIONS.md`, `progress/` | Rules for Claude, decision log, per-person progress | Both |
 
-| Folder | What | Stack | Owner |
-|---|---|---|---|
-| `vision/` | Detect and track people in crosswalk video; write per-frame tracks | Python, Ultralytics YOLO, OpenCV | Andre |
-| `web/` | Signal controller, 2D simulation, demo screen, crosswalk report | TypeScript, React, Vite | Aymen |
-| `shared/` | The track format both sides agree on (`tracks.example.json`) | JSON | Both |
-| `docs/` | Midterm notes, results, presentation material | Markdown | Everyone |
-
-Video files are **not** committed (see `.gitignore`); share them through the team drive and blur
-faces before sharing.
-
-## The contract between `vision/` and `web/`
-
-`vision/` outputs one JSON file per clip. `web/` plays the clip, draws the tracks, and feeds them to
-the controller. See [`shared/tracks.example.json`](shared/tracks.example.json):
-
-- `pos_m` — distance walked along the crosswalk, in meters from the starting curb
-- `speed_mps` — smoothed walking speed, meters per second
-- `dir` — `1` or `-1`, which curb they started from
+Data, video and generated results are not committed.
 
 ## Team
 
-- **Aymen, Andre (UNLV):** build the system (split above).
-- **Seongha, Jaein, Yuna, Min (Korea):** problem research and Korean data, Daejeon footage,
-  cost and feasibility estimate, presentation.
+- **Aymen, Andre (UNLV):** build the system.
+- **Seongha, Jaein, Yuna, Min (Korea):** Korean research and data, optional Daejeon footage, cost
+  estimate, slides.
+
+## Commands
+
+Added as each phase lands.

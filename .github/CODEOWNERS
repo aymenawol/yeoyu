@@ -1,0 +1,15 @@
+# Shared interfaces: both owners review
+/src/crosswalk/types.py      @aymenawol @andreL1234
+/config/profiles.yaml        @aymenawol @andreL1234
+
+# Aymen
+/src/crosswalk/controller/   @aymenawol
+/src/crosswalk/sim/          @aymenawol
+/src/crosswalk/experiments.py @aymenawol
+/src/crosswalk/fix_report.py @aymenawol
+
+# Andre
+/src/crosswalk/data/         @andreL1234
+/src/crosswalk/vision/       @andreL1234
+/src/crosswalk/shadow.py     @andreL1234
+/viewer/                     @andreL1234
