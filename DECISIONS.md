@@ -21,3 +21,39 @@ Append only. Each entry: date, who, decision, reason.
 - **Fixtures are made-up data.** Scenario names start with `fixture_` so they can't be mistaken for results. The sample log uses KR timing on a 10 m crossing, so two cycles fit in 60 s. It uses yellow 3 s, all-red 1 s and buffer 1 s, and a planned 10 s WALK so the early return has time to give back. These values exist only in the fixture. The sample results are all KR with seeds 1 and 2, so the timing-profile chart has one profile to show.
 - **Open for Aymen: early return.** The base time is `walk_min_s + length / design_speed`. If WALK equals `walk_min_s` and the rest is clearance, a WALK-only early return (Variant A) never saves time. We need to decide how WALK and clearance split the base time.
 - **`report.py` owner is Andre**, following `docs/workstream-a.md` and `docs/workstream-b.md`. `docs/plan.md` lists it as Shared.
+
+## 2026-12-18 · Andre (Workstream B, Tasks 1–5)
+- **Viewer embeds the schema.** `viewer/index.html` carries a copy of `schemas/event_log.schema.json` and its own small validator, so it works from `file://` with no network. A test fails if the copy drifts from the contract file.
+- **Sweep rows in the results CSV are named `<scenario>@<param>=<value>`** (for example `fixture_mixed@ext_max_s=8`). `report.py` draws a sensitivity chart per swept parameter from these rows and leaves them out of the headline. **Open for Aymen:** use this naming in `experiments.py`, or tell me the one you prefer.
+- **Profile chart shows the mean of per-scenario means, with no CI.** Pooling runs across scenarios gives an interval that mixes scenario differences with run noise, which reads as false precision.
+- **SinD: the public v1.0 sample only** (Tianjin recording 8_2_1, from the SinD GitHub repository), not the full dataset, which needs the application. Licence: modified CC0, no commercial use; the contest entry is non-commercial. Cite Xu et al., ITSC 2022. Files stay in `data/raw/` and are not committed.
+- **SinD pedestrian phase is a proxy.** The sample has no pedestrian signals. WALK is taken as the green of the vehicle light parallel to the crosswalk, and CLEARANCE as its yellow. The light-to-approach mapping (lights 1, 4, 5, 8 north–south; 2, 3, 6, 7 east–west) comes from the dataset figure. The data agrees: on the west crosswalk, 9 crossings start on light 1 green against 4 on light 2.
+- **SinD map projection.** The Lanelet2 map stores small lat/lon values. They are converted to metres with fixed factors (111,319.49 m per degree of longitude, 110,574.28 m per degree of latitude). The crosswalk outlines line up with the tracks in the overlay plot.
+- **SinD filters and zones** (in `config/sites/sind_tianjin.yaml`):
+  - Pedestrian tracks that move less than 1.0 m in total are dropped. P2 stands still for the whole 1,201.6 s recording and would otherwise fill the waiting zone.
+  - A crossing starts within 25% of one end of the crosswalk strip and ends within 25% of the other.
+  - Speed is along-crosswalk distance over time.
+- **Two "stranded" definitions, kept apart.**
+  - Crossings table: a crossing during which the parallel light turned from yellow to red.
+  - Shadow summary: anyone inside the crosswalk zone when a CLEARANCE phase ends (recorded or shadow).
+  - Red entries (13 of 27 crossings in 8_2_1) are counted, not dropped. Tianjin pedestrians do start on red.
+- **Purdue and Waterloo not used.** Purdue gives pixel tracks with no calibration. The Waterloo licence for contest use is still unconfirmed.
+- **Shadow mode is a counterfactual on recorded people.** People keep their recorded paths, so waits and vehicle delays in shadow logs are the recorded values. Only the signal timeline and the events change. Events come from the controller's `SignalCommand`s:
+  - extension: when `extension_used_s` rises
+  - early return: when WALK ends with time left
+  - fallback: when the reason says so
+  - stranded: as defined above
+  The 180 s window shown is the one with the most people in the crosswalk.
+- **Stub controller** (`tests/stubs/stub_controller.py`) runs a fixed cycle. Its yellow 3 s, all-red 1 s and buffer 1 s are the fixture values, used only until Aymen's controllers land.
+- **Vision stack.** YOLO26s (`yolo26s.pt`) with ByteTrack on CPU torch (no GPU on this machine).
+  - ByteTrack uses Ultralytics' own assignment (`linear_assignment(..., use_lap=False)`) instead of the `lap` package. Adding `lap` would change `pyproject.toml`, and Ultralytics would otherwise try to pip-install it at run time.
+  - Weights live in `data/raw/models/`.
+- **Demo clip: Pexels 30935166, not Mixkit "Busy intersection".** In the Mixkit clip people are about 8–10 px tall. Two tries found no people: full-frame detection, then 3× crops of the intersection on 12 frames. The Pexels clip (2560×1440, 17.5 s, Pexels licence, no attribution required) shows a wide zebra crossing with many people. Every frame credits it by its Pexels ID. The creator's name is unchecked: the Pexels page shows a bot check to scripts. **To do (Andre):** open the page by hand and add the name to the site file before the clip is shown in public.
+- **Demo calibration is assumed, not surveyed.**
+  - Scale: the stripe pitch measures 46.8 px. It is taken as the 1.0 m pitch of a GB 5768.3 zebra (0.40 m stripe + 0.60 m gap), which gives 33.4 m × 17.0 m. Cross-check: a parked sedan in frame 192 is 238 px long, which gives 48.6 px/m if it is 4.9 m long (4% off).
+  - The drone pans, so every frame is registered to frame 192 before the homography is applied. Each frame is matched straight to frame 192 with ORB features, a 0.75 ratio test and a RANSAC similarity fit. A frame with fewer than 40 inlier matches is chained through its neighbour; that applies to 24 of 419 frames, all near the end. The first version chained every frame to the one before. It drifted about 330 px by the last frame because the repeating stripes gave wrong matches.
+- **Demo signal timing is illustrative.** The clip has no signal data. The KR base time for 33.4 m (7 s + 33.4 s = 40.4 s) is set to end when the clip ends. The video says "ILLUSTRATIVE" on every frame. No statistic comes from the clip; it only shows the pipeline. Frames per second go to `results/vision_fps.csv`.
+- **Riders are not judged in the demo.** YOLO boxes a cyclist as a person. Anyone on the crosswalk moving faster than 3.0 m/s (`max_walk_mps` in the site file) gets a grey box and no verdict. That was 8 of 84 crosswalk tracks.
+- **Speed smoothing fix.** The 0.5 s median shrinks at a track's ends, which made speed there about 12% low. Speed now comes only from full median windows, and the ends take the nearest full value.
+- **Known viewer limitation.** A far-side starter's walking direction is inferred from a `waiting_far` tick. A person with no `waiting_far` tick is drawn as starting from the near side.
+- **README Commands** now lists the Workstream B commands. The README is shared, so Aymen sees this in the pull request.
