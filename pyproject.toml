@@ -1,0 +1,41 @@
+# Part of the shared contract (docs/contract.md): every dependency either branch
+# needs is listed here. Adding one is a contract change.
+#
+#   pip install -e ".[dev]"            controllers, simulator, data, report, tests
+#   pip install -e ".[dev,vision]"     plus the camera demo
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "buldak-safe-crossing"
+version = "0.1.0"
+description = "Adaptive crosswalk signal: controllers, simulator, shadow mode and replay viewer"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+    "jsonschema>=4.21",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "hypothesis>=6.100",
+]
+vision = [
+    "ultralytics==8.4.247",
+    "opencv-python>=4.10",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

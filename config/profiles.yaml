@@ -1,0 +1,40 @@
+# Timing profiles. Part of the shared contract (docs/contract.md).
+# Values and their basis come from docs/plan.md (Research findings, Parameters).
+# Base pedestrian time = walk_min_s + crossing_length_m / design_speed_mps
+# For a 20 m crossing: US 25.7 s, KR 27.0 s, KR_PROTECTED 35.6 s.
+
+US:
+  design_speed_mps: 1.07   # 3.5 ft/s clearance walking speed (MUTCD)
+  walk_min_s: 7            # US walk interval, at least 7 s in the normal case
+  ext_max_s: 6             # extension cap per cycle; sweep 3 to 13
+  group_size: 4            # assumption; sweep 2 to 8
+  hold_max_s: 30           # assumption; sweep 15 to 60
+  ped_max_wait_s: 90       # assumption; not above the fixed baseline's worst wait
+  veh_min_green_s: 15      # assumption
+  approach_zone_m: 8       # assumption, about 6 s of walking
+  speed_floor_mps: 0.3     # floor on smoothed speed in the extension rule
+  ext_margin_s: 2          # added to the largest time needed in the extension rule
+
+KR:
+  design_speed_mps: 1.0    # Korea standard: 7 s entry time plus 1 s per metre
+  walk_min_s: 7            # Korean entry time
+  ext_max_s: 6             # Jongno-gu cap
+  group_size: 4
+  hold_max_s: 30
+  ped_max_wait_s: 90
+  veh_min_green_s: 15
+  approach_zone_m: 8
+  speed_floor_mps: 0.3
+  ext_margin_s: 2
+
+KR_PROTECTED:
+  design_speed_mps: 0.7    # child and senior protection zones
+  walk_min_s: 7
+  ext_max_s: 6
+  group_size: 4
+  hold_max_s: 30
+  ped_max_wait_s: 90
+  veh_min_green_s: 15
+  approach_zone_m: 8
+  speed_floor_mps: 0.3
+  ext_margin_s: 2

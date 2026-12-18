@@ -38,8 +38,9 @@ A crosswalk signal whose timing moves both ways:
 | Path | What | Owner |
 |---|---|---|
 | `src/crosswalk/types.py`, `config/profiles.yaml` | Shared interfaces and timing rules | Both |
+| `schemas/`, `fixtures/` | Event-log schema, sample log and sample results both branches test against | Both |
 | `src/crosswalk/controller/`, `sim/`, `experiments.py`, `fix_report.py` | Signal controllers, simulator, experiments, fix report | Aymen |
-| `src/crosswalk/data/`, `shadow.py`, `vision/`, `viewer/` | Public data, replay of real people, camera pipeline, replay viewer | Andre |
+| `src/crosswalk/data/`, `shadow.py`, `report.py`, `vision/`, `viewer/` | Public data, replay of real people, charts, camera pipeline, replay viewer | Andre |
 | `docs/plan.md` | Full technical plan | Both |
 | `CLAUDE.md`, `DECISIONS.md`, `progress/` | Rules for Claude, decision log, per-person progress | Both |
 
