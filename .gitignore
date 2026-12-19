@@ -28,3 +28,7 @@ venv/
 CLAUDE.local.md
 .DS_Store
 Thumbs.db
+
+# Web build of the 3D simulator (python -m crosswalk.web)
+dist/
+.vercel/

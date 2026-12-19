@@ -7,8 +7,29 @@ const PROFILES = { US: 1.07, KR: 1.0, KR_PROTECTED: 0.7 };   // design speed, m/
 const WALK_MIN_S = 7;
 const APPROACH_M = 8;
 
+// The browser engine (web build): the Python simulator in a Web Worker, started once and
+// shared by every LiveSource. onProgress gets download progress until it is ready.
+let engine = null;
+export function browserEngine(onProgress) {
+  if (engine) { if (onProgress) engine.onProgress = onProgress; return engine; }
+  const worker = new Worker(new URL("./pyworker.js", import.meta.url), { type: "module" });
+  const listeners = new Set();
+  engine = { worker, listeners, onProgress, ready: false, failed: null, send: (m) => worker.postMessage(m) };
+  engine.whenReady = new Promise((resolve, reject) => {
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === "progress") return engine.onProgress && engine.onProgress(m);
+      if (m.type === "ready") { engine.ready = true; engine.onProgress && engine.onProgress(m); return resolve(m); }
+      if (m.type === "fatal") { engine.failed = m.message; return reject(new Error(m.message)); }
+      for (const fn of listeners) fn(m);
+    };
+    worker.onerror = (e) => { engine.failed = e.message || "worker error"; reject(new Error(engine.failed)); };
+  });
+  return engine;
+}
+
 export class LiveSource {
-  constructor({ scenario, controllers, profile = "KR", seed = 1, onMeta, onError }) {
+  constructor({ scenario, controllers, profile = "KR", seed = 1, onMeta, onError, engine: kind = "server" }) {
     this.kind = "live";
     this.frames = [];
     this.meta = null;
@@ -18,14 +39,28 @@ export class LiveSource {
     this.onMeta = onMeta;
     this.onError = onError;
     this.aids = new Map();   // person id -> "wheelchair" | "cane" for drop-ins
-    const proto = location.protocol === "https:" ? "wss" : "ws";
-    this.ws = new WebSocket(`${proto}://${location.host}/ws`);
-    this.ws.onopen = () => this.ws.send(JSON.stringify({ op: "start", scenario, controllers, profile, seed }));
-    this.ws.onmessage = (e) => this._message(JSON.parse(e.data));
-    this.ws.onerror = () => onError && onError("Live server not reachable. Start it with: python -m crosswalk.live");
-    this.ws.onclose = () => { this.closed = true; };
+    const start = { op: "start", scenario, controllers, profile, seed };
+    if (kind === "browser") {
+      const eng = browserEngine();
+      this.listener = (m) => this._message(m);
+      eng.listeners.add(this.listener);
+      this.engine = eng;
+      this.send = (m) => eng.send(m);
+      this.isOpen = () => !this.closed;
+      this.send(start);
+    } else {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      this.ws = new WebSocket(`${proto}://${location.host}/ws`);
+      this.ws.onopen = () => this.ws.send(JSON.stringify(start));
+      this.ws.onmessage = (e) => this._message(JSON.parse(e.data));
+      this.ws.onerror = () => onError && onError("Live server not reachable. Start it with: python -m crosswalk.live");
+      this.ws.onclose = () => { this.closed = true; };
+      this.send = (m) => this.ws.send(JSON.stringify(m));
+      this.isOpen = () => !this.closed && this.ws.readyState === 1;
+    }
   }
   _message(m) {
+    if (m.type !== "meta" && !this.meta) return;   // replies meant for an earlier session
     if (m.type === "meta") {
       this.meta = m.sims;
       this.dt = m.sims[0].dt;
@@ -45,16 +80,20 @@ export class LiveSource {
   get tEnd() { return this.frames.length ? this.frames[this.frames.length - 1][0].t : 0; }
   // Keep the simulator a little ahead of the playhead.
   feed(playhead, lookahead = 2.0) {
-    if (!this.meta || this.pending || this.closed || this.ws.readyState !== 1) return;
+    if (!this.meta || this.pending || !this.isOpen()) return;
     if (this.tEnd < playhead + lookahead * 0.6 || !this.frames.length) {
       this.pending = true;
-      this.ws.send(JSON.stringify({ op: "need", until: Math.max(playhead, this.tEnd) + lookahead }));
+      this.send({ op: "need", until: Math.max(playhead, this.tEnd) + lookahead });
     }
   }
   inject(kind, side) {
-    if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ op: "inject", kind, side }));
+    if (this.isOpen()) this.send({ op: "inject", kind, side });
   }
-  close() { try { this.ws.close(); } catch (_) {} }
+  close() {
+    this.closed = true;
+    if (this.engine) this.engine.listeners.delete(this.listener);
+    else try { this.ws.close(); } catch (_) {}
+  }
 }
 
 export class ReplaySource {

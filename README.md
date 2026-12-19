@@ -114,3 +114,12 @@ simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX
 | I | Show or hide the scenario card |
 | M | Sound on / off |
 | F | Full screen |
+
+### Web version (runs in any browser, no server)
+
+`python -m crosswalk.web` writes `dist/web/`, static files that run the same simulator and controllers
+in the browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssembly, loaded from its CDN).
+A loading screen covers the first download of about 10 MB; after that the browser caches it. Add
+`--serve` to try it at http://127.0.0.1:8771. Replay mode in the web build has a few simulated runs;
+SinD-derived logs are never included, because the dataset's licence does not allow redistribution.
+Deploy by uploading `dist/web/` to any static host (we use Vercel).
