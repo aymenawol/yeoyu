@@ -291,7 +291,9 @@ function frame(ts) {
       state.lastIdx = s.i;
       state.worlds.forEach((w, i) => {
         const mine = crossed.map((f) => f[i]);
+        const n0 = events.length;
         w.update(s.a[i], s.b[i], s.alpha, state.t, dtSim, dtReal, events, mine);
+        for (let k = n0; k < events.length; k++) events[k].w = i;
         state.stories[i]?.update(w.tick, mine, dtReal);
       });
     }
@@ -318,7 +320,12 @@ function handleEvents(s, dtReal) {
   const audible = state.playing && state.speed <= 2;
   let rang = false;
   for (const e of events) {
-    if (e.type === "phase" && e.phase === "WALK" && state.playing) sound.walkChirp();
+    if (e.type === "phase" && e.w === main && state.playing) {
+      // The car light: a rising chime for green, a lower falling tone for red, nothing for yellow.
+      if (e.phase === "VEH_GREEN" && e.prev) sound.carGreen();
+      else if (e.phase === "ALL_RED" && e.prev) sound.carRed();
+      else if (e.phase === "WALK") sound.walkChirp();
+    }
     if (!audible) continue;
     if (e.type === "step") { const p = spatial(e.x, e.z); sound.step(p.pan, p.gain, e.kind); }
     if (e.type === "engine") { const c = e.car.root.position; const p = spatial(c.x + 2, c.z); sound.engine(p.pan, p.gain); }
@@ -377,7 +384,23 @@ function setPlaying(p) {
 }
 $("#play").onclick = () => { sound.start(); setPlaying(!state.playing); };
 $("#speed").onchange = (e) => { state.speed = +e.target.value; };
-$("#sound").onclick = () => { sound.start(); sound.setEnabled(!sound.enabled); $("#sound").classList.toggle("off", !sound.enabled); };
+// Volume control, top right. Starts at the saved level (25% the first time).
+const volEl = $("#volume");
+const showVol = () => {
+  volEl.value = sound.enabled ? sound.volume : 0;
+  $("#vol").classList.toggle("muted", !sound.enabled || sound.volume === 0);
+  $("#sound").title = sound.enabled ? "Mute (M)" : "Unmute (M)";
+};
+showVol();
+$("#sound").onclick = () => {
+  sound.start();
+  if (!sound.enabled || sound.volume === 0) { sound.setEnabled(true); if (sound.volume === 0) sound.setVolume(0.25); }
+  else sound.setEnabled(false);
+  showVol();
+};
+volEl.oninput = () => { sound.start(); sound.setVolume(+volEl.value); if (+volEl.value === 0) sound.setEnabled(false); showVol(); };
+// Audio may only start after a gesture: the first click, tap or key anywhere starts the street.
+addEventListener("pointerdown", () => sound.start(), { capture: true });
 $("#hint").onclick = () => $("#keys").classList.toggle("hidden");
 $("#compare").onclick = () => { state.compare = !state.compare; $("#compare").classList.toggle("on", state.compare); start(); };
 document.querySelectorAll("#cams button").forEach((b) => (b.onclick = () => setCam(b.dataset.cam)));
@@ -434,6 +457,7 @@ function toast(msg, ms = 2200) {
 
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if (e.target.id === "volume") return;
   sound.start();
   const k = e.key.toLowerCase();
   if (!$("#intro").classList.contains("hidden") && !["i", "f", "h"].includes(k)) { e.preventDefault(); hideIntro(); wake(); return; }

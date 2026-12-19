@@ -161,3 +161,16 @@ Append only. Each entry: date, who, decision, reason.
   (straight in stance, bent just after toe-off), opposite arm swing and a hip that rises as the legs
   pass, and it advances with distance so the feet don't slide.
 
+## 2026-12-19 · Aymen (street sound and signal tones)
+
+- **Ambient busy street**, still made in code with Web Audio (no recordings, so no licences): a low
+  traffic bed, tyre wash, cars passing from either side every 1 to 4 seconds with a slight pitch drop
+  as they go by, and a distant horn now and then. Browsers only allow sound after a click or key, so it
+  starts on the first one (dismissing the title card counts).
+- **Starts quiet:** 25% the first time, then whatever the viewer last chose (saved in the browser).
+  The control is top right, like a video player: a mute button, with a volume slider that opens on hover
+  (always shown on touch screens). M still mutes.
+- **Car light tones:** two rising notes when it turns green, two lower falling notes when it turns red,
+  nothing for yellow. Only the right-hand (demonstrated) signal makes them, so compare mode doesn't
+  double up. The pedestrian walk chirp stays as it was.
+
