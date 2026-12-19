@@ -101,3 +101,8 @@ Append only. Each entry: date, who, decision, reason.
   - Car delay is lower off-peak (quiet night 4.0 vs 11.1 s, school release 11.8 vs 13.1 s) and 0.9–2.1 s higher at busy times (commute peak 16.7 vs 15.8 s, strip 18.0 vs 15.8 s, senior zone 30 m 20.2 vs 18.3 s).
   - The busy-time cost is mostly the safety extensions themselves: in the 30 m senior zone both run 48 pedestrian phases an hour, and fixed strands 11.1% of people against 3.9%.
   - Tuning cannot remove that cost without giving up the extensions. Present it as the price of not stranding people, next to the refuge-island recommendation that removes the need.
+
+## 2026-12-18 · Aymen (camera demo render)
+- **Demo rendered on GPU** (RTX 3050, `device: cuda:0` in `config/sites/pexels_30935166.yaml`; set `cpu` on a machine without CUDA). PyTorch 2.11 cu128 installed from the PyTorch index before `pip install -e ".[dev,vision]"`. YOLO26s + ByteTrack: 10.6 frames/s for detection and tracking (CPU was 1.27); frame registration stays on CPU, 1.26 frames/s end to end. 82 tracks on the crosswalk, up to 44 at once.
+- **Video codec:** OpenCV writes `mp4v`, which plays in desktop players but not in web browsers. Re-encode to H.264 before embedding the clip in a web page or the deck.
+- **Creator credit** still unchecked: Pexels shows a bot check to automated browsers. The licence needs no attribution, so the clip can be shown as "Video: Pexels 30935166".

@@ -17,5 +17,6 @@ Owns: controllers, simulator, experiments, fix report (Phases 1, 2; reruns in 4)
   - Task 7: sweeps for `ext_max_s`, `group_size`, `hold_max_s`; event profile; emergency preemption.
   - Integration test unskipped; shadow mode runs with the real controllers on SinD 8_2_1.
   - `pytest`: 83 passed, 1 skipped (camera test, needs the vision extra).
+- **Done (later):** camera demo rendered on GPU, vision tests 15 passed.
 - **Next:** check the replay logs in the viewer; put the busy-time car cost next to the refuge-island recommendation in the deck.
 - **Blocked:** nothing.

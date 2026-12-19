@@ -46,7 +46,7 @@ model:
   imgsz: 1920
   conf: 0.2
   tracker: bytetrack.yaml
-  device: cpu
+  device: cuda:0               # GPU (RTX 3050); use cpu on a machine without CUDA
 
 smoothing:                    # plan, Vision pipeline step 4
   median_s: 0.5
