@@ -270,10 +270,11 @@ body.overkerb #kerbtip { display: block; }
 #musicBtn.off svg { opacity: 0.55; }
 #musicBtn.off .slash { display: inline; }
 
-/* ---- captions toggle: hides the bottom-left text ---- */
-#capBtn { width: 32px; height: 32px; padding: 0; background: var(--plate); border: 0; border-radius: 4px; }
-#capBtn svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); }
-#capBtn .slash { display: none; }
-#capBtn.off svg { opacity: 0.55; }
-#capBtn.off .slash { display: inline; }
+/* ---- "Hide" under the bottom-left text ---- */
+.hide-text { background: none; border: 0; padding: 4px 0; color: #fff; font: 500 12px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  opacity: 0.7; cursor: pointer; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+.hide-text:hover { opacity: 1; text-decoration: underline; }
+#intro .hide-text { display: block; margin-top: 10px; }
+.lt .hide-text { position: absolute; left: 0; top: 100%; margin-top: 4px; pointer-events: none; }
+.lt.on .hide-text { pointer-events: auto; }
 body.nocaptions .lt { display: none; }

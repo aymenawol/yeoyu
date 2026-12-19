@@ -64,7 +64,9 @@ class Endpoint:
             kind = msg.get("kind", "slow_walker")
             if kind not in INJECT:
                 raise ValueError(f"unknown kind {kind!r}")
-            ids = self.session.inject(kind, 1 if int(msg.get("side", 0)) else 0)
+            at = msg.get("at")
+            ids = self.session.inject(kind, 1 if int(msg.get("side", 0)) else 0,
+                                      None if at is None else float(at))
             return [{"type": "injected", "ids": ids, "t": self.session.t, "kind": kind}]
         if op == "finish":
             return [{"type": "finished", "results": finish(self.session)}]

@@ -69,6 +69,10 @@ export class LiveSource {
       for (const f of m.data) this.frames.push(f);
       this.pending = false;
     } else if (m.type === "injected") {
+      // The simulator went back to the moment on screen: drop the ticks it ran past it.
+      const keep = this.frames.findIndex((f) => f[0].t >= m.t - 1e-6);
+      if (keep >= 0) { this.frames.length = keep; this.cut = true; }
+      this.pending = false;
       this.lastInjected = m;
       const aid = { wheelchair: "wheelchair", slow_walker: "cane" }[m.kind];
       if (aid) for (const id of m.ids) this.aids.set(id, aid);
@@ -89,8 +93,10 @@ export class LiveSource {
       this.send({ op: "need", until: Math.max(playhead, this.tEnd) + lookahead });
     }
   }
-  inject(kind, side) {
-    if (this.isOpen()) this.send({ op: "inject", kind, side });
+  // `at` is the time on screen, so the person shows up right away rather than when playback
+  // catches up with the simulator.
+  inject(kind, side, at) {
+    if (this.isOpen()) this.send({ op: "inject", kind, side, at });
   }
   // Totals for the whole scenario, start to end, per controller.
   finish() {
