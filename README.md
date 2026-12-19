@@ -122,4 +122,11 @@ in the browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssemb
 A loading screen covers the first download of about 10 MB; after that the browser caches it. Add
 `--serve` to try it at http://127.0.0.1:8771. Replay mode in the web build has a few simulated runs;
 SinD-derived logs are never included, because the dataset's licence does not allow redistribution.
-Deploy by uploading `dist/web/` to any static host (we use Vercel).
+**Live at https://buldak-safe-crossing.vercel.app** (Vercel project `buldak-safe-crossing` on Aymen's
+personal account). To redeploy after a change, with `VERCEL_TOKEN`, `VERCEL_ORG_ID` and
+`VERCEL_PROJECT_ID` in `.env.local`:
+
+```
+python -m crosswalk.web
+cd dist/web && npx vercel deploy --prod --yes --token $VERCEL_TOKEN
+```
