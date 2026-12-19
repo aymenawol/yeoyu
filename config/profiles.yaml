@@ -8,11 +8,13 @@ US:
   design_speed_mps: 1.07   # 3.5 ft/s clearance walking speed (MUTCD)
   walk_min_s: 7            # US walk interval, at least 7 s in the normal case
   ext_max_s: 6             # extension cap per cycle; sweep 3 to 13
-  group_size: 4            # assumption; sweep 2 to 8
-  hold_max_s: 30           # assumption; sweep 15 to 60
+  group_size: 6            # tuned Dec 18 (was 4); sweep 2 to 10
+  hold_max_s: 45           # tuned Dec 18 (was 30); sweep 15 to 75
   ped_max_wait_s: 90       # assumption; not above the fixed baseline's worst wait
-  veh_min_green_s: 15      # assumption
-  veh_max_green_s: 40      # assumption: vehicle green ends by here once someone waits (max-out)
+  veh_min_green_s: 25      # assumption
+  veh_max_green_s: 50      # assumption: vehicle green ends by here once someone waits (max-out)
+  veh_gap_s: 3             # assumption: gap-out after this long with no vehicle queued
+  veh_quiet_s: 10          # assumption: road this long without a queued vehicle counts as empty
   approach_zone_m: 8       # assumption, about 6 s of walking
   speed_floor_mps: 0.3     # floor on smoothed speed in the extension rule
   ext_margin_s: 2          # added to the largest time needed in the extension rule
@@ -28,11 +30,13 @@ KR:
   design_speed_mps: 1.0    # Korea standard: 7 s entry time plus 1 s per metre
   walk_min_s: 7            # Korean entry time
   ext_max_s: 6             # Jongno-gu cap
-  group_size: 4
-  hold_max_s: 30
+  group_size: 6
+  hold_max_s: 45
   ped_max_wait_s: 90
-  veh_min_green_s: 15
-  veh_max_green_s: 40      # assumption: vehicle green ends by here once someone waits (max-out)
+  veh_min_green_s: 25
+  veh_max_green_s: 50      # assumption: vehicle green ends by here once someone waits (max-out)
+  veh_gap_s: 3             # assumption: gap-out after this long with no vehicle queued
+  veh_quiet_s: 10          # assumption: road this long without a queued vehicle counts as empty
   approach_zone_m: 8
   speed_floor_mps: 0.3
   ext_margin_s: 2
@@ -48,11 +52,13 @@ KR_PROTECTED:
   design_speed_mps: 0.7    # child and senior protection zones
   walk_min_s: 7
   ext_max_s: 6
-  group_size: 4
-  hold_max_s: 30
+  group_size: 6
+  hold_max_s: 45
   ped_max_wait_s: 90
-  veh_min_green_s: 15
-  veh_max_green_s: 40      # assumption: vehicle green ends by here once someone waits (max-out)
+  veh_min_green_s: 25
+  veh_max_green_s: 50      # assumption: vehicle green ends by here once someone waits (max-out)
+  veh_gap_s: 3             # assumption: gap-out after this long with no vehicle queued
+  veh_quiet_s: 10          # assumption: road this long without a queued vehicle counts as empty
   approach_zone_m: 8
   speed_floor_mps: 0.3
   ext_margin_s: 2

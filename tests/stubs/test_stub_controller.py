@@ -36,7 +36,7 @@ def test_cycle_order_and_lengths():
 def test_reason_only_on_change():
     c = stub.get_controller("stub_fixed")
     c.reset(KR, 10.0)
-    reasons = [c.step(EMPTY, 0.1).reason for _ in range(200)]
+    reasons = [c.step(EMPTY, 0.1).reason for _ in range(int((KR["veh_min_green_s"] + 10) * 10))]
     assert reasons[0] == ""
     assert sum(bool(r) for r in reasons) >= 3
 
