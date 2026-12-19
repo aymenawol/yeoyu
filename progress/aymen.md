@@ -17,5 +17,5 @@ Owns: controllers, simulator, experiments, fix report (Phases 1, 2; reruns in 4)
   - Task 7: sweeps for `ext_max_s`, `group_size`, `hold_max_s`; event profile; emergency preemption.
   - Integration test unskipped; shadow mode runs with the real controllers on SinD 8_2_1.
   - `pytest`: 83 passed, 1 skipped (camera test, needs the vision extra).
-- **Next:** decide whether baselines get vehicle gap-out (see DECISIONS.md) before vehicle-delay numbers go on a slide; check the replay logs in the viewer.
+- **Next:** retune group hold for heavy traffic (see DECISIONS.md, vehicle detection); check the replay logs in the viewer.
 - **Blocked:** nothing.

@@ -28,8 +28,8 @@ def empty(t):
     return Observation(t=t, peds=(), veh_queue=3, detection_health=1.0, emergency=False)
 
 
-def waiting(t):
-    return Observation(t=t, peds=(PedState(1, "waiting_near", 0.0, 0.0, 0.0, 5.0, "adult"),), veh_queue=3,
+def waiting(t, queue=0):
+    return Observation(t=t, peds=(PedState(1, "waiting_near", 0.0, 0.0, 0.0, 5.0, "adult"),), veh_queue=queue,
                        detection_health=1.0, emergency=False)
 
 
@@ -76,6 +76,15 @@ def test_actuated_serves_call_after_min_green_with_standard_length(profile):
     walk, clear = ped_time_s(p, 20.0)
     assert d[Phase.VEH_GREEN] == p["veh_min_green_s"]
     assert d[Phase.WALK] == walk and abs(d[Phase.CLEARANCE] - clear) <= DT
+
+
+@pytest.mark.parametrize("name", ["actuated", "extend_only"])
+def test_green_holds_for_queued_vehicles_until_max_green(name):
+    p = PROFILES["KR"]
+    c = get_controller(name)
+    c.reset(p, 20.0)
+    seq = runs(c, lambda t: waiting(t, queue=5), 120)
+    assert seq[0] == (Phase.VEH_GREEN, p["veh_max_green_s"])
 
 
 def test_time_left_counts_down_without_jumps():

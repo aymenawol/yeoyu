@@ -3,7 +3,8 @@
 Metric definitions (results CSV columns, docs/contract.md):
 - peds: people who finished crossing. stranded: people still in the crosswalk
   when vehicle green started. stranded_rate = stranded / peds.
-- ped wait: kerb arrival to step-off (mean, p95, max).
+- ped wait: kerb arrival until WALK is shown, or until stepping off if that
+  is earlier (a late entrant); the person's own reaction time is not counted.
 - veh delay: departure minus arrival per vehicle, zero for vehicles that never
   stopped; mean over all vehicles that arrived in the hour.
 - returned_green_s: green handed back to vehicles compared with the fixed
@@ -123,7 +124,8 @@ def run(scenario: dict, controller, profile: dict, seed: int,
     world.vehicles.finish(t_end)
     people = world.finished + [p for p in world.peds if p.zone == "done"]
     crossed = [p for p in people if p.step_t is not None]
-    waits = np.array([p.step_t - p.kerb_t for p in crossed] or [0.0])
+    waits = np.array([min(p.step_t, p.served_t if p.served_t is not None else p.step_t) - p.kerb_t
+                      for p in crossed] or [0.0])
     stranded_n = sum(1 for p in crossed if p.stranded)
     delays = np.array(world.vehicles.delays or [0.0])
     ext = [c[0] for c in cycles if c[0] > 1e-9]
