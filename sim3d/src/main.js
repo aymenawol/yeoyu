@@ -11,6 +11,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { LiveSource, ReplaySource, fetchJSON, sample } from "./data.js";
 import { CrossingWorld } from "./world.js";
 import { Sound } from "./audio.js";
+import { Overlay } from "./overlay.js";
+import { StoryPanel, scenarioText, NAMES } from "./story.js";
 
 const $ = (s) => document.querySelector(s);
 const LABEL = { fixed: "Fixed timing (today)", actuated: "Push button", extend_only: "Extension only",
@@ -114,9 +116,10 @@ addEventListener("resize", resize);
 const state = {
   mode: "live", scenario: "senior_zone_30m", controller: "adaptive_A", compare: false, split: false,
   t: 0, prevT: 0, playing: true, speed: 1, source: null, worlds: [], cam: "orbit", debug: false,
-  logs: [], scenarios: [], serverUp: false, lastCount: null, lastLocator: 0, lastPhase: null,
+  logs: [], scenarios: [], serverUp: false, lastCount: null, lastLocator: 0, lastPhase: null, text: true, stories: [],
 };
 const sound = new Sound();
+const overlay = new Overlay($("#tags"));
 
 // ------------------------------------------------------------------ cameras
 const controls = new OrbitControls(camera, canvas);
@@ -135,7 +138,7 @@ function presetFor(name, L, time) {
   switch (name) {
     case "street": return { pos: [-8.5, 1.45, -h - 4.2], target: [2, 1.2, -h * 0.1], fov: 46, aperture: 0.00012 };
     case "signal": return { pos: [4.6, 2.45, -h + 2.6], target: [2.6, 2.6, -h - 0.4], fov: 32, aperture: 0.00042 };
-    case "overhead": return { pos: [-4, L * 1.25 + 16, -L * 0.42 - 6], target: [0, 0, 0], fov: 38, aperture: 0.00003 };
+    case "overhead": return { pos: [-4, L * 1.25 + 16, -L * 0.27 - 6], target: [0, 0, L * 0.15], fov: 38, aperture: 0.00003 };
     case "orbit": default: {
       // An ellipse that stays inside the street corridor (buildings line both sides).
       const a = -2.0 + time * 0.035;
@@ -183,7 +186,9 @@ function updateCamera(dtReal) {
 // ------------------------------------------------------------------ worlds and sources
 function clearWorlds() {
   for (const w of state.worlds) w.dispose();
+  for (const p of state.stories) p.dispose();
   state.worlds = [];
+  state.stories = [];
   views.views = [];
 }
 function buildWorlds(metas) {
@@ -195,9 +200,10 @@ function buildWorlds(metas) {
   document.body.classList.toggle("split", state.split);
   bokeh.enabled = !state.split;
   if (!state.split) bokeh.scene = state.worlds[0].scene;
-  $("#capL").textContent = state.split ? LABEL[metas[0].controller] || metas[0].controller : "";
-  $("#capR").textContent = state.split ? LABEL[metas[1].controller] || metas[1].controller : "";
+  state.stories = metas.map((m) => new StoryPanel($("#stories"), m));
   setAspect();
+  const key = `${metas[0].scenario}|${metas.map((m) => m.controller).join(",")}`;
+  if (key !== state.introKey) { state.introKey = key; showIntro(); }
 }
 
 async function start() {
@@ -243,6 +249,7 @@ function scrubTo(t) {
   state.prevT = state.t;
   state.lastIdx = null;
   for (const w of state.worlds) w.reset();
+  for (const p of state.stories) p.reset();
 }
 
 // ------------------------------------------------------------------ main loop
@@ -267,7 +274,7 @@ function frame(ts) {
     if (state.playing) {
       let t = state.t + dtReal * state.speed;
       if (src.kind === "live") t = Math.min(t, src.tEnd);
-      else if (t >= src.tEnd) { t = src.t0; for (const w of state.worlds) w.reset(); state.prevT = t; state.lastIdx = null; }
+      else if (t >= src.tEnd) { t = src.t0; for (const w of state.worlds) w.reset(); for (const p of state.stories) p.reset(); state.prevT = t; state.lastIdx = null; }
       state.t = t;
     }
     src.feed(state.t, Math.max(2, state.speed * 1.2));
@@ -281,8 +288,11 @@ function frame(ts) {
       const from = state.lastIdx ?? s.i, to = s.i;
       const crossed = dtSim > 0 && to > from && to - from < 400 ? src.frames.slice(from + 1, to + 1) : [];
       state.lastIdx = s.i;
-      state.worlds.forEach((w, i) => w.update(s.a[i], s.b[i], s.alpha, state.t, dtSim, dtReal, events,
-                                                 crossed.map((f) => f[i])));
+      state.worlds.forEach((w, i) => {
+        const mine = crossed.map((f) => f[i]);
+        w.update(s.a[i], s.b[i], s.alpha, state.t, dtSim, dtReal, events, mine);
+        state.stories[i]?.update(w.tick, mine, dtReal);
+      });
     }
     handleEvents(s, dtReal);
     syncScrub();
@@ -291,6 +301,7 @@ function frame(ts) {
   grade.uniforms.time.value = ts / 1000;
   if (views.views.length) composer.render(dtReal);
   else { renderer.setRenderTarget(null); renderer.setClearColor(0x0d0f14, 1); renderer.clear(); }
+  overlay.draw(state.worlds, camera, state.split, state.text);
   if (frameN++ === 20) $("#fade").classList.add("out");
   adaptQuality(dtReal);
   debugClock += dtReal;
@@ -384,6 +395,31 @@ function setMode(mode) {
   start();
 }
 
+// A card that says what this scenario is and what to watch for. The simulation waits behind it.
+function showIntro() {
+  const metas = state.worlds.map((w) => w.meta);
+  if (!metas.length) return;
+  const [title, what, watch] = scenarioText(metas[0]);
+  const box = $("#intro");
+  box.querySelector(".kicker").textContent = metas.length > 1 ? "Side by side" : NAMES[metas[0].controller] || metas[0].controller;
+  box.querySelector("h1").textContent = title;
+  box.querySelector(".what").textContent = what;
+  box.querySelector(".watch").textContent = watch;
+  box.querySelector(".watch").classList.toggle("hidden", !watch);
+  box.querySelector(".cmp").textContent = metas.length > 1
+    ? `Left: ${NAMES[metas[0].controller] || metas[0].controller}. Right: ${NAMES[metas[1].controller] || metas[1].controller}. Same people, same cars, at the same moment.`
+    : "";
+  box.classList.remove("hidden");
+  state.wasPlaying = state.playing;
+  setPlaying(false);
+}
+function hideIntro() {
+  if ($("#intro").classList.contains("hidden")) return;
+  $("#intro").classList.add("hidden");
+  setPlaying(true);
+}
+$("#intro").onclick = () => { sound.start(); hideIntro(); };
+
 function toast(msg, ms = 2200) {
   const t = $("#toast");
   t.textContent = msg;
@@ -396,6 +432,7 @@ addEventListener("keydown", (e) => {
   if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
   sound.start();
   const k = e.key.toLowerCase();
+  if (!$("#intro").classList.contains("hidden") && !["i", "f", "h"].includes(k)) { e.preventDefault(); hideIntro(); wake(); return; }
   if (k === " ") { e.preventDefault(); setPlaying(!state.playing); }
   else if (k === "arrowleft") scrubTo(state.t - 5);
   else if (k === "arrowright") scrubTo(state.t + 5);
@@ -403,6 +440,8 @@ addEventListener("keydown", (e) => {
   else if (k === "c") $("#compare").click();
   else if (k === "d") { state.debug = !state.debug; $("#debug").classList.toggle("hidden", !state.debug); for (const w of state.worlds) w.debugLabels = state.debug; }
   else if (k === "h") document.body.classList.toggle("nodock");
+  else if (k === "t") { state.text = !state.text; document.body.classList.toggle("notext", !state.text); }
+  else if (k === "i") { if ($("#intro").classList.contains("hidden")) showIntro(); else hideIntro(); }
   else if (k === "m") $("#sound").click();
   else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   else if (k === "escape") hideDropin();

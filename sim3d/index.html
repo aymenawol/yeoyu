@@ -13,8 +13,12 @@
 <canvas id="view"></canvas>
 <div id="fade"></div>
 
-<div id="captions" class="dock-follow">
-  <span id="capL"></span><span id="capR"></span>
+<div id="tags"></div>
+<div id="stories"></div>
+<div id="intro" class="hidden"><div class="kicker"></div><h1></h1><p class="what"></p><p class="watch"></p><p class="cmp"></p><div class="go">Click or press any key to start</div></div>
+<div id="legend">
+  <span><i class="ok"></i>Will make it</span><span><i class="red"></i>Won't make it in time</span>
+  <span><i class="ext"></i>Just got extra time</span><span><i class="wait"></i>Waiting</span><span><i class="car"></i>Car</span>
 </div>
 
 <div id="dropin" class="hidden">
@@ -55,7 +59,7 @@
     <button id="sound" class="icon" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke-width="1.6"/></svg></button>
     <button id="hint" class="icon" title="Keys">?</button>
   </div>
-  <div id="keys" class="hidden">Space play · ←/→ 5 s · 1–5 cameras · C compare · click a kerb to drop someone in · D debug · H hide controls · M sound · F fullscreen</div>
+  <div id="keys" class="hidden">Space play · ←/→ 5 s · 1–5 cameras · C compare · click a kerb to drop someone in · D debug · T text and boxes · I scenario intro · H hide controls · M sound · F fullscreen</div>
 </div>
 
 <div id="debug" class="hidden"></div>

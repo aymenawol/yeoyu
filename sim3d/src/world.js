@@ -289,6 +289,7 @@ export class CrossingWorld {
   update(a, b, alpha, t, dtSim, dtReal, out, evTicks = null) {
     this.clock += dtReal;
     const tick = alpha < 0.5 ? a : b;
+    this.tick = tick;
     // Signals.
     const ph = tick.phase;
     const pedState = ph === "WALK" ? "walk" : ph === "CLEARANCE" ? "flash" : "dont";
@@ -387,6 +388,15 @@ export class CrossingWorld {
     const red = this._willNotMake(p, tick) ? 1 : 0;
     const glow = this.glow.has(p.id) ? Math.min(1, this.glow.get(p.id) / 1.2) : 0;
     f.setLook(red, glow, Math.min(opacity, f.fadeIn));
+    // For the on-screen tracking boxes (overlay.js).
+    const mem = this.memory.get(p.id);
+    let need = null, left = null;
+    if (p.zone === "crosswalk" && p.speed_mps > 0.05) {
+      need = (this.L - p.pos_m) / p.speed_mps;
+      left = tick.phase === "WALK" ? tick.time_left_s + this.meta.clear_s : tick.phase === "CLEARANCE" ? tick.time_left_s : 0;
+    }
+    f.info = { zone: p.zone, speed: p.speed_mps > 0.05 ? p.speed_mps : mem?.speed ?? 0, red: !!red && p.zone === "crosswalk",
+               glow: this.glow.has(p.id), need, left, opacity: Math.min(opacity, f.fadeIn), kind: p.kind };
     if (this.debugLabels) this._label(f, p);
     else if (f.label) f.label.visible = false;
   }

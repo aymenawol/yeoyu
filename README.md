@@ -92,8 +92,15 @@ simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX
   file onto the page.
 - **Compare:** the same people under today's fixed timing (left) and the chosen controller (right).
 - **Click a kerb** (live mode) to drop in a slow walker, a wheelchair user, a child or a group.
-- **What the colours mean:** a person turns red when the time left is less than they need to finish;
-  a teal ring means the system just gave them extra time.
+- **Tracking boxes,** like the camera demo: every person and car gets a box with its speed (m/s for
+  people, km/h for cars). Green means they will make it, red means they won't, teal means the signal
+  just gave them extra time, dashed white means waiting. A bar under each person crossing shows time
+  needed against time left. The crosswalk is outlined.
+- **Text for the audience:** a panel per view says which signal it is, which stage the light is in
+  (Cars go, Walk, Finish crossing, Changing) with the time left, how many are waiting and crossing,
+  running totals (people left in the road at red, extra time given, time given back to cars), and a
+  plain-English caption each time the signal decides something. Each scenario opens with a card that
+  says what it is and what to watch for; the simulation waits until you click or press a key.
 
 | Key | Does |
 |---|---|
@@ -103,5 +110,7 @@ simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX
 | C | Side by side with fixed timing |
 | D | Debug: speeds over heads, phase and queue panel (for Q&A) |
 | H | Hide the controls (they also fade when the mouse is still) |
+| T | Hide or show the boxes and text panels |
+| I | Show or hide the scenario card |
 | M | Sound on / off |
 | F | Full screen |
