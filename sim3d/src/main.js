@@ -133,7 +133,7 @@ let camClock = 0;
 function presetFor(name, L, time) {
   const h = L / 2;
   switch (name) {
-    case "street": return { pos: [-12.5, 1.5, -h - 2.3], target: [2, 1.2, -h * 0.15], fov: 42, aperture: 0.00012 };
+    case "street": return { pos: [-8.5, 1.45, -h - 4.2], target: [2, 1.2, -h * 0.1], fov: 46, aperture: 0.00012 };
     case "signal": return { pos: [4.6, 2.45, -h + 2.6], target: [2.6, 2.6, -h - 0.4], fov: 32, aperture: 0.00042 };
     case "overhead": return { pos: [-4, L * 1.25 + 16, -L * 0.42 - 6], target: [0, 0, 0], fov: 38, aperture: 0.00003 };
     case "orbit": default: {
