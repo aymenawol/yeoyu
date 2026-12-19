@@ -57,7 +57,9 @@ export class Overlay {
     el.style.opacity = opacity.toFixed(2);
   }
 
-  draw(worlds, cam, split, show) {
+  // mine: person id -> time (performance.now) they were added by the viewer; they get amber marks.
+  draw(worlds, cam, split, show, mine = new Map()) {
+    const now = performance.now();
     this.used = 0;
     this.layer.classList.toggle("off", !show);
     if (show) worlds.forEach((w, i) => {
@@ -81,7 +83,14 @@ export class Overlay {
         } else if (info.zone.startsWith("waiting")) {
           cls = info.glow ? "ext" : "wait";
           if (info.glow) label = "+time";
-        } else continue;
+        } else if (mine.has(f.id)) cls = "you";   // someone the viewer added, still walking up
+        else continue;
+        const added = mine.get(f.id);
+        if (added !== undefined) {
+          if (cls === "ok" || cls === "wait") cls = "you";
+          if (!label) label = "Added";
+          if (now - added < 4000) cls += " fresh";
+        }
         this._set(this._tag(), r, cls, label, frac, info.opacity);
       }
     });

@@ -183,3 +183,21 @@ Append only. Each entry: date, who, decision, reason.
   The team is still Team Buldak. GitHub repo `aymenawol/yeoyu` (the old URL redirects), Vercel project `yeoyu` at
   https://yeoyu-signal.vercel.app (`yeoyu.vercel.app` belongs to someone else; the old address redirects).
   The Python package keeps the name `crosswalk`.
+
+## 2026-12-19 · Aymen (explaining the signals, help, cars camera, adding people)
+
+- **Scenario card:** the first time a scenario appears in a visit, its card opens in the middle of the
+  screen, then glides to the bottom left. After that it opens straight in the bottom left.
+- **Signals explained in plain words:** "AI signal A" (our design, works under today's rules) and
+  "AI signal B" (can also cut the flashing countdown short, needs a rule change) instead of
+  "Adaptive A/B". The card has one sentence on the signal shown, and the menu says "works today" or
+  "needs a rule change".
+- **Help panel** behind a ? button under the volume control, written for the public: what the project is
+  and why, each signal, what the colours mean, things to try, keys. The keys list left the dock.
+- **Cars camera:** a driver's eye from the middle of the road, far enough back (and wide enough for the
+  screen shape) to show the signal, the crossing and both kerbs. All cameras are in a drop-up whose
+  button shows the current one.
+- **Adding people is visible now:** an "Add person" button in the dock lights both kerbs amber; kerbs
+  also light up under the mouse, and once per visit after the first card. The picker has labels. Amber
+  means "yours": people you add get amber brackets and an "Added" label that pulses for a few seconds.
+

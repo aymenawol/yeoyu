@@ -22,23 +22,23 @@
 <div id="tags"></div>
 <div id="stories"></div>
 <div id="intro" class="hidden">
-  <div class="kicker"></div><h1></h1><p class="what"></p><p class="watch"></p><p class="cmp"></p>
+  <div class="kicker"></div><h1></h1><p class="what"></p><p class="watch"></p><p class="cmp"></p><p class="sig"></p>
   <div class="key"><span><i class="red"></i>Won't make it</span><span><i class="ext"></i>Given extra time</span></div>
   <div class="go">Press any key</div>
 </div>
 
 <div id="dropin" class="hidden">
   <button data-kind="slow_walker" title="Slow walker">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M11 7.5l-2.5 6 2 .8 1-2.4 1.5 2.1-1 6h2l1.2-6.5-2-3 .6-1.8 1.6 1.6h2.6v-1.8h-1.8z"/><path d="M16.5 11.5l1.5 9" stroke-width="1.3"/></svg>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M11 7.5l-2.5 6 2 .8 1-2.4 1.5 2.1-1 6h2l1.2-6.5-2-3 .6-1.8 1.6 1.6h2.6v-1.8h-1.8z"/><path d="M16.5 11.5l1.5 9" stroke-width="1.3"/></svg><span>Slow walker</span>
   </button>
   <button data-kind="wheelchair" title="Wheelchair user">
-    <svg viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><path d="M10 7h2.4v5h4.2l2.4 5.5-1.8.8-1.9-4.3H10z"/><circle cx="10" cy="16.5" r="4.2" fill="none" stroke-width="1.6"/></svg>
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><path d="M10 7h2.4v5h4.2l2.4 5.5-1.8.8-1.9-4.3H10z"/><circle cx="10" cy="16.5" r="4.2" fill="none" stroke-width="1.6"/></svg><span>Wheelchair</span>
   </button>
   <button data-kind="child" title="Child">
-    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="2.2"/><path d="M10 11h4l.6 5h-1.4l-.4 5h-1.6l-.4-5H9.4z"/></svg>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="2.2"/><path d="M10 11h4l.6 5h-1.4l-.4 5h-1.6l-.4-5H9.4z"/></svg><span>Child</span>
   </button>
   <button data-kind="group" title="Group">
-    <svg viewBox="0 0 24 24"><circle cx="7" cy="6" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="17" cy="6" r="1.8"/><path d="M5.3 9h3.4l.5 11H4.8zM10.3 8h3.4l.5 12H9.8zM15.3 9h3.4l.5 11h-4.4z"/></svg>
+    <svg viewBox="0 0 24 24"><circle cx="7" cy="6" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="17" cy="6" r="1.8"/><path d="M5.3 9h3.4l.5 11H4.8zM10.3 8h3.4l.5 12H9.8zM15.3 9h3.4l.5 11h-4.4z"/></svg><span>Group</span>
   </button>
 </div>
 
@@ -51,9 +51,18 @@
     <select id="logsel" title="Replay log" class="hidden"></select>
     <select id="controller" title="Signal controller"></select>
     <button id="compare" class="tog" title="Side by side with today's fixed signal (C)">Compare</button>
+    <button id="addBtn" class="tog" title="Add a person at the crossing (A)"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="2.6"/><path d="M4.5 20v-5.5A4.5 4.5 0 019 10a4.5 4.5 0 014.5 4.5V20z"/><path d="M18 9v8M14 13h8" fill="none" stroke-width="2"/></svg>Add person</button>
     <span class="sep"></span>
-    <div class="seg" id="cams">
-      <button data-cam="street" title="Street level (1)">Street</button><button data-cam="signal" title="Signal close-up (2)">Signal</button><button data-cam="overhead" title="Overhead (3)">Overhead</button><button data-cam="orbit" title="Slow orbit (4)" class="on">Orbit</button><button data-cam="free" title="Free camera (5)">Free</button>
+    <div id="camwrap">
+      <button id="camBtn" title="Camera (1–6)" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M4 7h3l1.5-2h7L17 7h3v12H4z" fill="none" stroke-width="1.6"/><circle cx="12" cy="13" r="3.4" fill="none" stroke-width="1.6"/></svg><span>Orbit</span><svg class="caret" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5" fill="none" stroke-width="2"/></svg></button>
+      <div id="camMenu" class="hidden" role="menu">
+        <button data-cam="street" role="menuitem"><span>Street</span><kbd>1</kbd></button>
+        <button data-cam="cars" role="menuitem"><span>Cars</span><kbd>2</kbd></button>
+        <button data-cam="signal" role="menuitem"><span>Signal</span><kbd>3</kbd></button>
+        <button data-cam="overhead" role="menuitem"><span>Overhead</span><kbd>4</kbd></button>
+        <button data-cam="orbit" role="menuitem"><span>Orbit</span><kbd>5</kbd></button>
+        <button data-cam="free" role="menuitem"><span>Free</span><kbd>6</kbd></button>
+      </div>
     </div>
   </div>
   <div class="row">
@@ -62,17 +71,72 @@
       <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
     </select>
     <input type="range" id="scrub" min="0" max="1" step="0.01" value="0">
-    <button id="hint" class="icon" title="Keys">?</button>
   </div>
-  <div id="keys" class="hidden">Space play · ←/→ 5 s · 1–5 cameras · C compare · click a kerb to drop someone in · D debug · T text and boxes · I scenario intro · H hide controls · M sound · F fullscreen</div>
 </div>
 
+<div id="corner">
 <div id="vol">
   <input type="range" id="volume" min="0" max="1" step="0.01" aria-label="Volume" title="Volume">
   <button id="sound" class="icon" title="Mute (M)" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke-width="1.6"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke-width="1.6"/></svg></button>
 </div>
+<button id="hint" class="icon" title="About and help (?)" aria-label="About and help">?</button>
+</div>
+<div id="help" class="hidden" role="dialog" aria-label="About this simulator">
+  <button class="help-x" aria-label="Close">×</button>
+  <h2>A crosswalk light that waits for you</h2>
+  <p>Most walk signals give everyone the same few seconds, timed for a typical walker. Older people, people
+    with a cane or wheelchair, and kids often can't make it across in time, and end up in the road when cars
+    get green. Late at night the opposite happens: the light stops traffic for a crossing nobody is using.</p>
+  <p>Our signal uses a camera to see who is waiting and how fast they walk. It gives more time when
+    someone needs it and hands time back to cars when nobody does. This page is a simulation of it, running
+    in your browser.</p>
+
+  <h3>The signals you can pick</h3>
+  <dl class="help-sig">
+    <dt>Today's signal</dt><dd>The same timing every cycle, whether anyone is there or not.</dd>
+    <dt>Push button</dt><dd>Only gives a walk when someone presses the button.</dd>
+    <dt>Extra time only</dt><dd>A camera adds time for slow walkers, but never gives any back.</dd>
+    <dt>AI signal A <span>our design</span></dt><dd>Sees who is waiting and how fast they walk. Adds time for
+      slow walkers, lets small groups cross together, and ends the walk early once everyone is across. It
+      always runs the full flashing-hand countdown, so it works under today's traffic rules.</dd>
+    <dt>AI signal B</dt><dd>Everything A does, and it can also cut the flashing countdown short when the
+      crosswalk is empty. Quicker for cars, but it would need a change to the rules.</dd>
+  </dl>
+
+  <h3>What you're looking at</h3>
+  <ul class="help-key">
+    <li><i class="k-red"></i>Red brackets: this person won't make it across before cars get green.</li>
+    <li><i class="k-ext"></i>Teal brackets: the light just gave this person extra time.</li>
+    <li><i class="k-you"></i>Amber: someone you added.</li>
+    <li>The box in the top left shows what the light is doing, its countdown, and how many people have been
+      left in the road at red.</li>
+    <li><b>Compare</b> runs today's signal on the left and ours on the right, with the same people
+      arriving at the same moments.</li>
+  </ul>
+
+  <h3>Things to try</h3>
+  <ul>
+    <li><b>Add a person:</b> press <b>Add person</b> (or click a kerb), then pick who. Try a wheelchair user
+      on a long crossing and watch what each signal does.</li>
+    <li><b>Scenarios</b> change the street: rush hour, a school letting out, a senior centre, an ambulance.</li>
+    <li><b>Camera</b> changes the view. <b>Cars</b> shows it from the driver's seat.</li>
+    <li><b>Replay</b> plays back runs that were recorded earlier.</li>
+  </ul>
+
+  <h3>Keys</h3>
+  <p class="help-keys">Space play or pause · ← → skip 5 s · 1–6 cameras · C compare · A add a person ·
+    T hide boxes and text · I scenario card · H hide controls · M mute · F full screen</p>
+
+  <h3>Is this real?</h3>
+  <p>The people and cars are simulated. Walking speeds and signal timings come from traffic standards
+    and research, and the signal logic is the same code we would run at a real crossing. Nothing is sent
+    anywhere: the whole simulation runs on your device.</p>
+
+  <p class="help-foot">Made by Team Buldak for the DRUIC–UNLV Global AI Innovation Challenge, January 2027.</p>
+</div>
 <div id="debug" class="hidden"></div>
 <div id="toast"></div>
+<div id="placehint" class="hidden">Click a kerb to add someone there <span>Esc to cancel</span></div>
 
 <script type="module" src="./src/loader.js"></script>
 <script type="module" src="./src/main.js"></script>
