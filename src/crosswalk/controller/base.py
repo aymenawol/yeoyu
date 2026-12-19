@@ -231,7 +231,9 @@ class RuleController:
         waiting = [p for p in obs.peds if p.zone in WAITING]
         longest = max([p.wait_s for p in waiting] + [t - self.call_since])
         n = len(waiting)
-        if longest >= self._param("ped_max_wait_s", t) - self.yellow_s - self.all_red_s - EPS:
+        # Decide one tick early: waits start between ticks, so the tick that first crosses the limit can be
+        # up to dt past it, and WALK would then show up to dt after ped_max_wait_s.
+        if longest + self._dt >= self._param("ped_max_wait_s", t) - self.yellow_s - self.all_red_s - EPS:
             return True, f"group_served: longest wait {longest:.0f} s at the maximum" if self.group_hold else ""
         gap = self.queue_empty_for >= self._param("veh_gap_s", t) - EPS
         maxed = self.elapsed >= self._param("veh_max_green_s", t) - EPS
