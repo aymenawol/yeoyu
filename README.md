@@ -41,6 +41,7 @@ A crosswalk signal whose timing moves both ways:
 | `schemas/`, `fixtures/` | Event-log schema, sample log and sample results both branches test against | Both |
 | `src/crosswalk/controller/`, `sim/`, `experiments.py`, `fix_report.py` | Signal controllers, simulator, experiments, fix report | Aymen |
 | `src/crosswalk/data/`, `shadow.py`, `report.py`, `vision/`, `viewer/` | Public data, replay of real people, charts, camera pipeline, replay viewer | Andre |
+| `sim3d/`, `src/crosswalk/live.py`, `src/crosswalk/sim/live.py` | Live 3D simulator for the stage demo (three.js, vendored) and its server | Aymen |
 | `docs/plan.md` | Full technical plan | Both |
 | `CLAUDE.md`, `DECISIONS.md`, `progress/` | Rules for Claude, decision log, per-person progress | Both |
 
@@ -53,6 +54,9 @@ Data, video and generated results are not committed.
   estimate, slides.
 
 ## Commands
+
+**Live 3D demo, one command:** `python -m crosswalk.live`, then open http://127.0.0.1:8770
+(it opens by itself). No internet needed. See [Live 3D simulator](#live-3d-simulator) below.
 
 Added as each phase lands. Setup: `uv venv -p 3.11 .venv`, then `uv pip install -e ".[dev]"`
 (add `,vision` for the camera demo).
@@ -76,3 +80,28 @@ Added as each phase lands. Setup: `uv venv -p 3.11 .venv`, then `uv pip install 
 | `python -m crosswalk.vision.demo` | `demo/annotated_pexels_30935166.mp4`, `results/vision_fps.csv` (clip download link in `config/sites/pexels_30935166.yaml`) |
 
 Replay viewer: open `viewer/index.html` in a browser and load any event log (works offline).
+
+### Live 3D simulator (Aymen)
+
+`python -m crosswalk.live` (options: `--port 8770`, `--no-browser`) serves `sim3d/` and runs the real
+simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX GPU, full screen (F).
+
+- **Live:** pick a scenario and a controller. People and cars come from the simulator tick by tick.
+- **Replay:** plays any `results/logs/*.json` (run `python -m crosswalk.experiments --quick` first),
+  including the recorded SinD crossings. Replay is the on-stage fallback: you can also drag a log
+  file onto the page.
+- **Compare:** the same people under today's fixed timing (left) and the chosen controller (right).
+- **Click a kerb** (live mode) to drop in a slow walker, a wheelchair user, a child or a group.
+- **What the colours mean:** a person turns red when the time left is less than they need to finish;
+  a teal ring means the system just gave them extra time.
+
+| Key | Does |
+|---|---|
+| Space | Play / pause |
+| ← / → | Back / forward 5 s (scrub bar in the dock) |
+| 1–5 | Street, signal close-up, overhead, slow orbit, free camera (drag to orbit) |
+| C | Side by side with fixed timing |
+| D | Debug: speeds over heads, phase and queue panel (for Q&A) |
+| H | Hide the controls (they also fade when the mouse is still) |
+| M | Sound on / off |
+| F | Full screen |

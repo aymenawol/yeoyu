@@ -1,0 +1,129 @@
+// Data sources. Both produce the same shape: meta per world, and frames, where
+// frames[i] = [tick for world 0, tick for world 1 ...] at a fixed dt.
+// A tick has t, phase, time_left_s, veh_queue, peds[], vehicles[], events[];
+// peds carry side (0 near kerb, 1 far kerb) and to_kerb_m.
+
+const PROFILES = { US: 1.07, KR: 1.0, KR_PROTECTED: 0.7 };   // design speed, m/s (config/profiles.yaml)
+const WALK_MIN_S = 7;
+const APPROACH_M = 8;
+
+export class LiveSource {
+  constructor({ scenario, controllers, profile = "KR", seed = 1, onMeta, onError }) {
+    this.kind = "live";
+    this.frames = [];
+    this.meta = null;
+    this.t0 = 0;
+    this.dt = 0.1;
+    this.pending = false;
+    this.onMeta = onMeta;
+    this.onError = onError;
+    this.aids = new Map();   // person id -> "wheelchair" | "cane" for drop-ins
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    this.ws = new WebSocket(`${proto}://${location.host}/ws`);
+    this.ws.onopen = () => this.ws.send(JSON.stringify({ op: "start", scenario, controllers, profile, seed }));
+    this.ws.onmessage = (e) => this._message(JSON.parse(e.data));
+    this.ws.onerror = () => onError && onError("Live server not reachable. Start it with: python -m crosswalk.live");
+    this.ws.onclose = () => { this.closed = true; };
+  }
+  _message(m) {
+    if (m.type === "meta") {
+      this.meta = m.sims;
+      this.dt = m.sims[0].dt;
+      this.onMeta && this.onMeta(this.meta);
+    } else if (m.type === "ticks") {
+      for (const f of m.data) this.frames.push(f);
+      this.pending = false;
+    } else if (m.type === "injected") {
+      this.lastInjected = m;
+      const aid = { wheelchair: "wheelchair", slow_walker: "cane" }[m.kind];
+      if (aid) for (const id of m.ids) this.aids.set(id, aid);
+    } else if (m.type === "error") {
+      this.pending = false;
+      this.onError && this.onError(m.message);
+    }
+  }
+  get tEnd() { return this.frames.length ? this.frames[this.frames.length - 1][0].t : 0; }
+  // Keep the simulator a little ahead of the playhead.
+  feed(playhead, lookahead = 2.0) {
+    if (!this.meta || this.pending || this.closed || this.ws.readyState !== 1) return;
+    if (this.tEnd < playhead + lookahead * 0.6 || !this.frames.length) {
+      this.pending = true;
+      this.ws.send(JSON.stringify({ op: "need", until: Math.max(playhead, this.tEnd) + lookahead }));
+    }
+  }
+  inject(kind, side) {
+    if (this.ws.readyState === 1) this.ws.send(JSON.stringify({ op: "inject", kind, side }));
+  }
+  close() { try { this.ws.close(); } catch (_) {} }
+}
+
+export class ReplaySource {
+  // logs: one or more parsed event logs covering the same window (same scenario and seed).
+  constructor(logs) {
+    this.kind = "replay";
+    this.aids = new Map();
+    this.dt = logs[0].meta.dt;
+    this.meta = logs.map((log) => {
+      const m = log.meta;
+      const v = PROFILES[m.profile] || 1.0;
+      return { ...m, walk_s: WALK_MIN_S, clear_s: m.crossing_length_m / v, approach_m: APPROACH_M,
+               ext_max_s: 6, source: m.source };
+    });
+    const n = Math.min(...logs.map((l) => l.ticks.length));
+    const prepared = logs.map((l) => prepare(l));
+    this.frames = [];
+    for (let i = 0; i < n; i++) this.frames.push(prepared.map((p) => p[i]));
+    this.t0 = this.frames.length ? this.frames[0][0].t : 0;
+  }
+  get tEnd() { return this.frames.length ? this.frames[this.frames.length - 1][0].t : 0; }
+  feed() {}
+  inject() {}
+  close() {}
+}
+
+// Replay logs have no kerb side, distance to the kerb or per-tick events: infer them.
+function prepare(log) {
+  const side = new Map(), firstSeen = new Map();
+  for (const tk of log.ticks) for (const p of tk.peds) {
+    if (!firstSeen.has(p.id)) firstSeen.set(p.id, tk.t);
+    if (!side.has(p.id)) {
+      if (p.zone === "waiting_far") side.set(p.id, 1);
+      else if (p.zone === "waiting_near") side.set(p.id, 0);
+    }
+  }
+  const evByT = new Map();
+  for (const e of log.events) {
+    const k = Math.round(e.t * 10);
+    if (!evByT.has(k)) evByT.set(k, []);
+    evByT.get(k).push(e);
+  }
+  return log.ticks.map((tk) => ({
+    ...tk,
+    ext_used_s: 0,
+    events: evByT.get(Math.round(tk.t * 10)) || [],
+    peds: tk.peds.map((p) => ({
+      ...p,
+      side: side.has(p.id) ? side.get(p.id) : 0,
+      to_kerb_m: p.zone === "approach" ? Math.max(0, APPROACH_M - p.speed_mps * (tk.t - firstSeen.get(p.id))) : 0,
+    })),
+  }));
+}
+
+export async function fetchJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json();
+}
+
+// Sample frames at time t: returns {a, b, alpha} for each world (interpolation pair).
+export function sample(source, t) {
+  const f = source.frames;
+  if (!f.length) return null;
+  const t0 = f[0][0].t, dt = source.dt;
+  let x = (t - t0) / dt;
+  if (x <= 0) return { i: 0, a: f[0], b: f[0], alpha: 0 };
+  const last = f.length - 1;
+  if (x >= last) return { i: last, a: f[last], b: f[last], alpha: 0 };
+  const i = Math.floor(x);
+  return { i, a: f[i], b: f[i + 1], alpha: x - i };
+}

@@ -9,6 +9,9 @@
 /src/crosswalk/sim/          @aymenawol
 /src/crosswalk/experiments.py @aymenawol
 /src/crosswalk/fix_report.py @aymenawol
+/src/crosswalk/live.py       @aymenawol
+/sim3d/                      @aymenawol
+/tests/live/                 @aymenawol
 
 # Andre
 /src/crosswalk/data/         @andreL1234

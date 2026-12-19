@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from crosswalk.sim.pedestrians import KINDS, Arrival
+from crosswalk.sim.pedestrians import KINDS, Arrival, _person
 from crosswalk.sim.vehicles import Approach
 from crosswalk.types import Observation, PedState, Phase
 
@@ -171,6 +171,28 @@ class World:
 
         self.vehicles.step(t, dt, phase is Phase.VEH_GREEN)
         return stranded
+
+    def inject(self, t: float, kind: str, side: int, speed: float | None = None, count: int = 1,
+               rng: np.random.Generator | None = None) -> list[int]:
+        """Add people at the start of the approach right now (live demo hook). Returns their ids.
+
+        Controllers are untouched: injected people are observed like anyone else.
+        """
+        rng = rng or np.random.default_rng()
+        ids = []
+        slowest = None
+        members = []
+        for _ in range(count):
+            spd, react, u = _person(rng, kind)
+            members.append((spd if speed is None else speed, react, u))
+            slowest = members[-1][0] if slowest is None else min(slowest, members[-1][0])
+        for i, (spd, react, u) in enumerate(members):
+            a = Arrival(round(t + 0.3 * i, 3), side, kind, slowest if count > 1 else spd, react, u,
+                        float(rng.uniform(-1.4, 1.4)))
+            self._pid += 1
+            self.peds.append(Ped(self._pid, a, self.approach_m))
+            ids.append(self._pid)
+        return ids
 
     @staticmethod
     def _step_off(p: Ped, t: float) -> None:

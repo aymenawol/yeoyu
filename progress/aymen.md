@@ -20,3 +20,9 @@ Owns: controllers, simulator, experiments, fix report (Phases 1, 2; reruns in 4)
 - **Done (later):** camera demo rendered on GPU, vision tests 15 passed.
 - **Next:** check the replay logs in the viewer; put the busy-time car cost next to the refuge-island recommendation in the deck.
 - **Blocked:** nothing.
+
+## 2026-12-18 · Live 3D simulator on `feat/sim3d`
+- **Done:** `python -m crosswalk.live` opens a stylised real-time 3D crossing driven by the real simulator. Live and replay modes, side by side with fixed timing, kerb drop-ins, five cameras, scrub / pause / slow motion / up to 8x, debug view, procedural sound. Tested in the browser: every control, no console errors. Python tests for the live stepper, drop-ins and the WebSocket.
+- **Next:** rehearse on the RTX laptop in Chrome full screen; pick the scenario and drop-ins for the talk.
+- **Blocked:** nothing.
+
