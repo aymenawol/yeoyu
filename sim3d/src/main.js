@@ -411,6 +411,10 @@ const showVol = () => {
   $("#sound").title = sound.enabled ? "Mute (M)" : "Unmute (M)";
 };
 showVol();
+// Music on or off, under the volume control. Remembered between visits.
+const showMusic = () => { $("#musicBtn").classList.toggle("off", !sound.musicOn); $("#musicBtn").title = sound.musicOn ? "Music off (N)" : "Music on (N)"; };
+showMusic();
+$("#musicBtn").onclick = () => { sound.start(); sound.setMusic(!sound.musicOn); showMusic(); };
 $("#sound").onclick = () => {
   sound.start();
   if (!sound.enabled || sound.volume === 0) { sound.setEnabled(true); if (sound.volume === 0) sound.setVolume(0.25); }
@@ -525,6 +529,7 @@ addEventListener("keydown", (e) => {
   else if (k === "t") { state.text = !state.text; document.body.classList.toggle("notext", !state.text); }
   else if (k === "i") { if ($("#intro").classList.contains("hidden")) showIntro(); else hideIntro(); }
   else if (k === "m") $("#sound").click();
+  else if (k === "n") $("#musicBtn").click();
   else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   else if (k === "escape") { hideDropin(); setPlacing(false); toggleHelp(false); camMenu.classList.add("hidden"); }
   wake();
@@ -614,7 +619,7 @@ async function skipToEnd() {
   $(".res-wait").textContent = "Running the rest of the hour…";
   box.classList.remove("ready", "hidden");
   sound.start();
-  sound.music(true);
+  sound.duck(true);
   try {
     const res = await state.source.finish();
     if (box.classList.contains("hidden")) return;
@@ -642,7 +647,7 @@ function closeResults(restart) {
   const box = $("#results");
   if (box.classList.contains("hidden")) return;
   box.classList.add("hidden");
-  sound.music(false);
+  sound.duck(false);
   if (restart) { start(); setPlaying(true); } else setPlaying(state.resumeAfter);
 }
 $("#skipEnd").onclick = () => skipToEnd();
