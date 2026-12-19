@@ -5,9 +5,9 @@ export class Sound {
   constructor() {
     this.ctx = null;
     // Volume 0..1 and mute, remembered between visits. Starts quiet.
-    const saved = parseFloat(localStorage.getItem("buldak.volume"));
+    const saved = parseFloat(localStorage.getItem("yeoyu.volume"));
     this.volume = Number.isFinite(saved) ? Math.max(0, Math.min(1, saved)) : 0.25;
-    this.enabled = localStorage.getItem("buldak.muted") !== "1";
+    this.enabled = localStorage.getItem("yeoyu.muted") !== "1";
     this.stepBudget = 0;
     this.lastLocator = 0;
     this.flow = 1;            // 1 while cars have green, low while they wait
@@ -33,8 +33,8 @@ export class Sound {
   _level() { return this.enabled ? 1.0 * Math.pow(this.volume, 1.0) : 0; }
 
   _apply() {
-    localStorage.setItem("buldak.volume", String(this.volume));
-    localStorage.setItem("buldak.muted", this.enabled ? "0" : "1");
+    localStorage.setItem("yeoyu.volume", String(this.volume));
+    localStorage.setItem("yeoyu.muted", this.enabled ? "0" : "1");
     if (this.master) this.master.gain.setTargetAtTime(this._level(), this.ctx.currentTime, 0.08);
   }
 

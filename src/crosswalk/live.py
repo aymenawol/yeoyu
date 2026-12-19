@@ -78,7 +78,7 @@ def read_frame(rfile) -> tuple[int, bytes] | None:
 
 # ---------------------------------------------------------------- handler
 class Handler(BaseHTTPRequestHandler):
-    server_version = "BuldakLive/1"
+    server_version = "YeoyuLive/1"
 
     def log_message(self, fmt, *args):  # quiet
         pass

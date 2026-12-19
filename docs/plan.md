@@ -13,7 +13,7 @@ Based on Andre's plan of December 12, 2026, with the changes agreed on December 
 6. **Progress is split per person** (`progress/aymen.md`, `progress/andre.md`) and `DECISIONS.md` is append-only, dated and signed, to avoid daily merge conflicts.
 7. **Generated results are not committed until the December 30 freeze.** Each person regenerates them with one command.
 8. **GPU available.** Aymen's laptop (Windows 11) has an RTX 3050, so vision can use `yolo26s` instead of the CPU fallback.
-9. **Repo name** is `buldak-safe-crossing`.
+9. **Repo name** is `yeoyu` (renamed from `yeoyu` on 2026-12-19).
 10. **Facts to verify before they reach a slide** are listed at the end.
 11. **Dec 23 (KST) team meeting expectation:** controllers and simulator charts plus first public-data observations, not the finished viewer.
 
@@ -110,7 +110,7 @@ Python 3.11+, one repo; the controller is the only place decisions are made. The
 8. **Viewer** is one static HTML file that replays a JSON event log.
 
 ```
-buldak-safe-crossing/
+yeoyu/
   CLAUDE.md  DECISIONS.md  README.md
   progress/aymen.md  progress/andre.md
   docs/plan.md

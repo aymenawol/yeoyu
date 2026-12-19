@@ -74,7 +74,7 @@ in Las Vegas. Tell them the first experiment charts arrive December 23 to 24.
 Paste at the start of every session on this branch, changing only the task line.
 
 ```
-You are working on branch feat/engine of buldak-safe-crossing.
+You are working on branch feat/engine of yeoyu.
 Read CLAUDE.md, docs/plan.md, docs/contract.md, docs/workstream-a.md,
 progress/aymen.md and DECISIONS.md before writing anything.
 

@@ -1,4 +1,7 @@
-# Buldak Safe Crossing
+# Yeoyu
+
+*Yeoyu* (여유, "YUH-yoo") is Korean for leeway: having enough time. That is what the signal gives
+every pedestrian.
 
 **Team Buldak — DRUIC–UNLV Global AI Innovation Challenge (Korea–U.S.), final on January 5, 2027 at UNLV.**
 Project title: *AI-Powered Integrated Traffic Signal Optimization System*.
@@ -118,7 +121,7 @@ in the browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssemb
 A loading screen covers the first download of about 10 MB; after that the browser caches it. Add
 `--serve` to try it at http://127.0.0.1:8771. Replay mode in the web build has a few simulated runs;
 SinD-derived logs are never included, because the dataset's licence does not allow redistribution.
-**Live at https://buldak-safe-crossing.vercel.app** (Vercel project `buldak-safe-crossing` on Aymen's
+**Live at https://yeoyu-signal.vercel.app** (Vercel project `yeoyu` on Aymen's
 personal account). To redeploy after a change, with `VERCEL_TOKEN`, `VERCEL_ORG_ID` and
 `VERCEL_PROJECT_ID` in `.env.local`:
 
