@@ -28,6 +28,8 @@ DEFAULTS = {
     "recover_health": 0.7,
     "empty_hold_s": 2.0,
     "veh_max_green_s": 40.0,
+    "veh_gap_s": 3.0,
+    "veh_quiet_s": 10.0,
 }
 
 
@@ -74,6 +76,7 @@ class RuleController:
         self.call_since: float | None = None
         self.fallback = False
         self.empty_for = 0.0
+        self.queue_empty_for = 0.0
         self.skips = 0
         self.emergency = False
         self.started = False
@@ -121,6 +124,7 @@ class RuleController:
         self.left = round(self.left - dt, 9)
         self._latch_call(obs)
         self._track_empty(obs, dt)
+        self._track_queue(obs, dt)
 
         if obs.emergency and not self.emergency:
             reasons.append("preemption: emergency vehicle, holding vehicle green after any clearance")
@@ -174,6 +178,9 @@ class RuleController:
         if any(p.zone in WAITING for p in obs.peds):
             self.call_since = obs.t
 
+    def _track_queue(self, obs: Observation, dt: float) -> None:
+        self.queue_empty_for = self.queue_empty_for + dt if obs.veh_queue == 0 else 0.0
+
     def _track_empty(self, obs: Observation, dt: float) -> None:
         if any(p.zone != "done" for p in obs.peds):
             self.empty_for = 0.0
@@ -208,11 +215,17 @@ class RuleController:
     def _serve(self, obs: Observation) -> tuple[bool, str]:
         """Decide whether to end vehicle green for a waiting pedestrian (minimum green already served).
 
-        Every non-fixed controller has vehicle detection: green continues while
-        vehicles are queued (gap-out when the queue empties) up to
-        veh_max_green_s, and never so long that a pedestrian waits past
-        ped_max_wait_s. adaptive_A/B add group hold (rule 2), which can end
-        green sooner for a group, a long wait or a slow walker.
+        Every non-fixed controller has vehicle detection: green ends once no
+        vehicle has been queued for veh_gap_s (gap-out), and otherwise at
+        veh_max_green_s. Nobody waits past ped_max_wait_s.
+
+        Group hold (rule 2, adaptive_A/B) batches pedestrians while traffic is
+        flowing: at a gap-out or at max green, it serves only once a group of
+        group_size has gathered, a slow walker is waiting, or the longest wait
+        reaches hold_max_s. When the road has been empty for veh_quiet_s, a
+        lone walker is served at once. So it serves fewer, fuller pedestrian
+        phases at busy times, and never ends green while vehicles are queued
+        before max green.
         """
         t = obs.t
         waiting = [p for p in obs.peds if p.zone in WAITING]
@@ -220,19 +233,21 @@ class RuleController:
         n = len(waiting)
         if longest >= self._param("ped_max_wait_s", t) - self.yellow_s - self.all_red_s - EPS:
             return True, f"group_served: longest wait {longest:.0f} s at the maximum" if self.group_hold else ""
-        if self.group_hold:
-            group = self._param("group_size", t)
-            if n >= group:
-                return True, f"group_served: {n} waiting (group size {group:g})"
-            if longest >= self._param("hold_max_s", t) - EPS:
-                return True, f"group_served: longest wait {longest:.0f} s reached hold limit"
-            if any(p.kind in SLOW_KINDS for p in waiting):
-                return True, f"group_served: slow walker waiting ({n} waiting)"
-        tag = "group_served: " if self.group_hold else ""
-        if obs.veh_queue == 0:
-            return True, f"{tag}no vehicles queued ({n} waiting)" if tag else ""
-        if self.elapsed >= self._param("veh_max_green_s", t) - EPS:
-            return True, f"{tag}vehicle max green reached ({n} waiting)" if tag else ""
+        gap = self.queue_empty_for >= self._param("veh_gap_s", t) - EPS
+        maxed = self.elapsed >= self._param("veh_max_green_s", t) - EPS
+        if not self.group_hold:
+            return gap or maxed, ""
+        if self.queue_empty_for >= self._param("veh_quiet_s", t) - EPS:
+            return True, f"group_served: road empty for {self._param('veh_quiet_s', t):g} s ({n} waiting)"
+        if not (gap or maxed):
+            return False, ""
+        group = self._param("group_size", t)
+        if n >= group:
+            return True, f"group_served: {n} waiting (group size {group:g})"
+        if any(p.kind in SLOW_KINDS for p in waiting):
+            return True, f"group_served: slow walker waiting ({n} waiting)"
+        if longest >= self._param("hold_max_s", t) - EPS:
+            return True, f"group_served: longest wait {longest:.0f} s reached hold limit"
         return False, ""
 
     # ------------------------------------------------------------ WALK

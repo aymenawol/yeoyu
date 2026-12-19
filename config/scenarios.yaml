@@ -54,8 +54,8 @@ scenarios:
 # Sensitivity sweeps (rows named <scenario>@<param>=<value>), 10 seeds each.
 sweeps:
   - {param: ext_max_s, values: [3, 6, 9, 13], scenario: senior_zone_30m, controllers: [extend_only, adaptive_A]}
-  - {param: group_size, values: [2, 4, 6, 8], scenario: commute_peak, controllers: [adaptive_A]}
-  - {param: hold_max_s, values: [15, 30, 45, 60], scenario: commute_peak, controllers: [adaptive_A]}
+  - {param: group_size, values: [2, 4, 6, 8, 10], scenario: commute_peak, controllers: [adaptive_A]}
+  - {param: hold_max_s, values: [15, 30, 45, 60, 75], scenario: commute_peak, controllers: [adaptive_A]}
 
 # Crosswalk fix report thresholds (docs/plan.md: fix_cap_hit_rate 20%, an assumption).
 fix_report:
