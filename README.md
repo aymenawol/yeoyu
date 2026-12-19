@@ -57,6 +57,14 @@ Data, video and generated results are not committed.
 Added as each phase lands. Setup: `uv venv -p 3.11 .venv`, then `uv pip install -e ".[dev]"`
 (add `,vision` for the camera demo).
 
+### Controllers, simulator, experiments, fix report (Aymen)
+
+| Command | Writes |
+|---|---|
+| `python -m crosswalk.experiments --quick` | `results/results.csv` (3 scenarios × 5 controllers × 3 seeds, KR) and `results/logs/<scenario>__<controller>__KR.json` |
+| `python -m crosswalk.experiments` | Full run: 9 scenarios × 5 controllers × 30 seeds × 3 profiles, plus sweeps (`<scenario>@<param>=<value>`), and the replay logs |
+| `python -m crosswalk.fix_report` | `results/fix_report.csv`: scenarios ranked by cap-hit rate, with a suggested change and its reason |
+
 ### Data, shadow mode, report, viewer, camera demo (Andre)
 
 | Command | Writes |

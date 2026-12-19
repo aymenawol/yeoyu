@@ -64,3 +64,24 @@ Append only. Each entry: date, who, decision, reason.
 - **Sweep rows use `<scenario>@<param>=<value>`**, as Andre proposed and `report.py` already reads.
 - **Merge order changed.** Workstream B merged into `main` on Dec 18 (PR #1) because it was finished and touches no contract file. `feat/engine` branches from that `main`; after it merges, a follow-up swaps the stub controller for `get_controller(name)` and unskips the integration test.
 - **Scenarios.** Task 5 runs seven core scenarios, with senior zone at both 12 m and 30 m so the fix report can tie a recommendation to crossing length. Event egress and emergency vehicle move to Task 7 with the features they need.
+
+## 2026-12-18 · Aymen (Workstream A, Tasks 1–7)
+- **One state machine, five configurations.** `controller/base.py` holds the rules; `fixed`, `actuated`, `extend_only`, `adaptive_A`, `adaptive_B` switch them on and off. Shared code means the baselines and the product differ only in the rules being compared.
+- **Fixed baseline green is 30 s** (`fixed_veh_green_s`, assumption). Cycle for 20 m KR: 30 + 4 + 2 + 7 + 20 + 3 = 66 s.
+- **Engine defaults added to `config/profiles.yaml`** (owner's call, contract change): `fixed_veh_green_s: 30`, `fallback_health: 0.5`, `recover_health: 0.7`, `empty_hold_s: 2`. All assumptions.
+- **Baselines have no vehicle detection.** `actuated` and `extend_only` serve a call as soon as `veh_min_green_s` (15 s) has run, as the plan describes. Real actuated signals usually also hold green while vehicles keep arriving (gap-out, max-out), so at 1,000 veh/h these baselines are harsher on drivers than a real actuated signal. **Open:** add vehicle gap-out to all non-fixed controllers if the vehicle-delay comparison goes on a slide.
+- **Button and fixed controllers see ground truth; camera controllers see the noisy camera view.** A push button doesn't miss people; a camera does.
+- **Camera call is latched** once anyone is seen waiting, so a missed detection can't cancel a call.
+- **Extensions are granted in whole seconds** and never taken back, so the countdown only ever grows. Cap reached means someone still needed time after `ext_max_s` was spent; that is what `cycles_cap_hit` counts.
+- **Early return needs the crossing to look empty for `empty_hold_s` (2 s)**, so one missed detection can't end WALK or clearance.
+- **Fallback** starts below detection health 0.5 and ends at 0.7 or above. In fallback, phases run on fixed timing from wherever the cycle is; a phase already extended is not cut. With health 0 from the start, output equals `fixed` tick for tick (tested on all three profiles).
+- **Emergency preemption (all controllers):** vehicle green holds while the flag is set; WALK finishes its minimum, clearance and buffer run in full, and a pedestrian phase that hasn't started is skipped. A held phase never shortens the next one.
+- **Event profile (adaptive only):** `config/events.yaml`, event egress 20:00–40:00 min: `walk_min_s` 12, `ext_max_s` 10, `hold_max_s` 20. Safety minimums are never lowered.
+- **Pedestrian model** (`sim/pedestrians.py`, all assumptions): speeds adult 1.30±0.20, older 1.00±0.15 (15th percentile 0.85, as the plan), mobility aid 0.75±0.10, child 1.10±0.20, tourist group 1.10±0.15 at its slowest member's pace, distracted 1.10±0.25 m/s, clipped to 0.4–2.0. Reaction 1.0–3.0 s by type. Late entry during the flashing clearance: adult 10%, older 3%, mobility aid 0%, child 10%, group 25%, distracted 35%, and only while the countdown shows at least half the time the person needs. No one starts on solid red.
+- **Vehicles:** two lanes, 2 s start-up delay and 2 s saturation headway (textbook placeholders). A vehicle arriving on green to an empty lane passes without delay.
+- **Sensing:** per tick miss probability, position error per tick, speed error as one steady bias per person (a smoothed tracker's error, not fresh noise every tick). Default miss 2%, position 0.2 m, speed 0.08 m/s. Bad sensing: 20% miss and a 5-minute outage (health 0) at 30:00.
+- **Scenarios:** senior zone runs at 12 m and 30 m; bad sensing is the senior mix at 20 m. Quick mode runs quiet night and both senior zones so the fix report check can run on it.
+- **returned_green_s** = time cut by early returns + vehicle green held beyond the fixed plan's 30 s because no one asked to cross. Zero for `fixed`.
+- **Fix report:** product controller `adaptive_A`, KR profile. Flag above 20% cap-hit rate (plan default). Long crossing means above 25 m (the 20 m default is not "long"); slow-walker share threshold 30%.
+- **Replay logs:** seed 1, KR, one 180 s window per scenario shared by all five controllers, chosen where the fixed and adaptive_A runs have the most weighted events (stranded first).
+- **Integration test unskipped** on this branch, since Workstream B is already in `main`. It writes quick results into `results/`.

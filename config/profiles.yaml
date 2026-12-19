@@ -18,6 +18,10 @@ US:
   yellow_s: 4              # vehicle yellow; typical 3-6 s by approach speed (ITE)
   all_red_s: 2             # all-red clearance; typical 1-2 s
   buffer_s: 3              # after pedestrian clearance; MUTCD minimum 3 s
+  fixed_veh_green_s: 30    # assumption: vehicle green of the fixed-time baseline
+  fallback_health: 0.5     # assumption: below this detection health, run fixed timing
+  recover_health: 0.7      # assumption: adaptive control resumes at or above this
+  empty_hold_s: 2          # assumption: crossing must look empty this long before an early return
 
 KR:
   design_speed_mps: 1.0    # Korea standard: 7 s entry time plus 1 s per metre
@@ -33,6 +37,10 @@ KR:
   yellow_s: 4              # vehicle yellow; typical 3-6 s by approach speed (ITE)
   all_red_s: 2             # all-red clearance; typical 1-2 s
   buffer_s: 3              # after pedestrian clearance; MUTCD minimum 3 s
+  fixed_veh_green_s: 30    # assumption: vehicle green of the fixed-time baseline
+  fallback_health: 0.5     # assumption: below this detection health, run fixed timing
+  recover_health: 0.7      # assumption: adaptive control resumes at or above this
+  empty_hold_s: 2          # assumption: crossing must look empty this long before an early return
 
 KR_PROTECTED:
   design_speed_mps: 0.7    # child and senior protection zones
@@ -48,3 +56,7 @@ KR_PROTECTED:
   yellow_s: 4              # vehicle yellow; typical 3-6 s by approach speed (ITE)
   all_red_s: 2             # all-red clearance; typical 1-2 s
   buffer_s: 3              # after pedestrian clearance; MUTCD minimum 3 s
+  fixed_veh_green_s: 30    # assumption: vehicle green of the fixed-time baseline
+  fallback_health: 0.5     # assumption: below this detection health, run fixed timing
+  recover_health: 0.7      # assumption: adaptive control resumes at or above this
+  empty_hold_s: 2          # assumption: crossing must look empty this long before an early return

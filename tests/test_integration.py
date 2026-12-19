@@ -1,7 +1,7 @@
 """End-to-end test for the merged prototype (docs/contract.md, After both branches merge).
 
-Skipped until feat/engine and feat/demo-data are both merged into main.
-feat/demo-data removes the skip mark as its last merge step.
+Both branches are merged; this test runs on every pytest. It writes the quick
+results to results/, replacing any earlier results there.
 """
 
 import csv
@@ -9,8 +9,6 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTROLLERS = ["fixed", "actuated", "extend_only", "adaptive_A", "adaptive_B"]
@@ -26,7 +24,6 @@ def _run(*args: str) -> None:
     subprocess.run([sys.executable, "-m", *args], cwd=ROOT, check=True)
 
 
-@pytest.mark.skip(reason="runs after feat/engine and feat/demo-data both merge")
 def test_end_to_end(tmp_path):
     import jsonschema
 
