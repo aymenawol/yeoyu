@@ -46,3 +46,15 @@ def test_bundle_runs_alone(tmp_path):
     r = subprocess.run([sys.executable, "-c", code, str(app)], capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "50"
+
+
+def test_finish_totals():
+    """Skip to end: the whole scenario for each controller, same people for both."""
+    ep = Endpoint()
+    ep.handle({"op": "start", "scenario": "senior_zone_30m", "controllers": ["fixed", "adaptive_A"]})
+    (reply,) = ep.handle({"op": "finish"})
+    assert reply["type"] == "finished"
+    fixed, ours = reply["results"]
+    assert (fixed["controller"], ours["controller"]) == ("fixed", "adaptive_A")
+    assert fixed["peds"] == ours["peds"] > 0
+    assert fixed["returned_green_s"] == 0 and ours["returned_green_s"] > 0

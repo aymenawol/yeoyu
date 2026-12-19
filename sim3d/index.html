@@ -70,6 +70,7 @@
     <select id="speed" title="Playback speed">
       <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
     </select>
+    <button id="skipEnd" class="tog" title="Skip to the end and see the results (E)"><svg viewBox="0 0 24 24"><path d="M5 6l8 6-8 6zM13 6l8 6-8 6z"/></svg>Skip to end</button>
     <input type="range" id="scrub" min="0" max="1" step="0.01" value="0">
   </div>
 </div>
@@ -136,6 +137,18 @@
 </div>
 <div id="debug" class="hidden"></div>
 <div id="toast"></div>
+<div id="results" class="hidden" role="dialog" aria-label="Results">
+  <div class="res-box">
+    <div class="res-kicker">The full hour</div>
+    <h1 class="res-title"></h1>
+    <p class="res-sub"></p>
+    <div class="res-wait">Running the rest of the hour…</div>
+    <table class="res-table"></table>
+    <p class="res-note"></p>
+    <div class="res-actions"><button class="res-back">Back to the crossing</button><button class="res-restart">Restart from the beginning</button></div>
+  </div>
+</div>
+<div id="kerbtip">+ Add person</div>
 <div id="placehint" class="hidden">Click a kerb to add someone there <span>Esc to cancel</span></div>
 
 <script type="module" src="./src/loader.js"></script>

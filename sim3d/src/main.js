@@ -337,7 +337,6 @@ function handleEvents(s, dtReal) {
   const main = state.worlds.length - 1;
   const tick = s.a[main];
   const audible = state.playing && state.speed <= 2;
-  if (tick) sound.flow = state.playing && (tick.phase === "VEH_GREEN" || tick.phase === "VEH_YELLOW") ? 1 : 0.3;
   let rang = false;
   for (const e of events) {
     if (e.type === "phase" && e.w === main && state.playing) {
@@ -450,6 +449,7 @@ function setMode(mode) {
   $("#controller").classList.toggle("hidden", mode !== "live");
   $("#logsel").classList.toggle("hidden", mode !== "replay");
   $("#addBtn").classList.toggle("hidden", mode !== "live");
+  $("#skipEnd").classList.toggle("hidden", mode !== "live");
   if (mode !== "live") setPlacing(false);
   start();
 }
@@ -510,12 +510,14 @@ addEventListener("keydown", (e) => {
   if (e.target.id === "volume") return;
   sound.start();
   const k = e.key.toLowerCase();
+  if (!$("#results").classList.contains("hidden")) { if (k === "escape") closeResults(false); return; }
   if (!$("#intro").classList.contains("hidden") && !["i", "f", "h"].includes(k)) { e.preventDefault(); hideIntro(); wake(); return; }
   if (k === " ") { e.preventDefault(); setPlaying(!state.playing); }
   else if (k === "arrowleft") scrubTo(state.t - 5);
   else if (k === "arrowright") scrubTo(state.t + 5);
   else if ("123456".includes(k) && k) setCam(CAMS[+k - 1]);
   else if (k === "a") $("#addBtn").click();
+  else if (k === "e") skipToEnd();
   else if (k === "?" || k === "/") toggleHelp();
   else if (k === "c") $("#compare").click();
   else if (k === "d") { state.debug = !state.debug; $("#debug").classList.toggle("hidden", !state.debug); for (const w of state.worlds) w.debugLabels = state.debug; }
@@ -556,11 +558,14 @@ function setPlacing(on) {
 }
 $("#addBtn").onclick = () => { hideDropin(); setPlacing(!state.placing); };
 canvas.addEventListener("pointermove", (e) => {
-  if (state.mode !== "live" || e.buttons) { state.hoverKerb = null; document.body.classList.remove("overkerb"); return; }
+  if (state.mode !== "live" || e.buttons) { state.hoverKerb = null; document.body.classList.remove("overkerb", "kerbhover"); return; }
   state.hoverKerb = kerbAt(e.clientX, e.clientY);
-  document.body.classList.toggle("overkerb", !!state.hoverKerb);
+  if (!state.hoverKerb) state.kerbClicked = false;
+  document.body.classList.toggle("kerbhover", !!state.hoverKerb);   // the label comes back after leaving the kerb
+  document.body.classList.toggle("overkerb", !!state.hoverKerb && !state.kerbClicked);
+  $("#kerbtip").style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 16}px)`;
 });
-canvas.addEventListener("pointerleave", () => { state.hoverKerb = null; document.body.classList.remove("overkerb"); });
+canvas.addEventListener("pointerleave", () => { state.hoverKerb = null; document.body.classList.remove("overkerb", "kerbhover"); });
 canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; sound.start(); });
 canvas.addEventListener("pointerup", (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
@@ -568,6 +573,8 @@ canvas.addEventListener("pointerup", (e) => {
   hideDropin();
   const k = kerbAt(e.clientX, e.clientY);
   if (!k) { if (state.placing) toast("Click one of the amber kerbs"); return; }
+  state.kerbClicked = true;
+  document.body.classList.remove("overkerb");
   if (state.mode !== "live") return toast("Adding people works in live mode");
   dropSide = k[1];
   setPlacing(false);
@@ -580,8 +587,67 @@ function hideDropin() { $("#dropin").classList.add("hidden"); }
 document.querySelectorAll("#dropin button").forEach((b) => (b.onclick = () => {
   state.source?.inject(b.dataset.kind, dropSide);
   hideDropin();
-  toast(`${b.title} added to the ${dropSide ? "far" : "near"} kerb. Look for the amber marker.`, 3000);
+  toast(`${b.title} added to the ${dropSide ? "far" : "near"} kerb`);
 }));
+
+// Skip to end: run the whole scenario for each signal and show the totals, with soft music.
+// "Back" returns to the crossing where it was; "Restart" starts the scenario again.
+const RES_ROWS = [
+  ["stranded", "Left in the road at red", "people", "low"],
+  ["ped_wait_mean_s", "Average wait to cross", "seconds", "low"],
+  ["cycles_extended", "Walks given extra time", null, null],
+  ["returned_green_s", "Green time given back to cars", "seconds", "high"],
+  ["veh_delay_mean_s", "Average delay per car", "seconds", "low"],
+];
+async function skipToEnd() {
+  if (state.mode !== "live" || !state.source) return toast("Skip to end works in live mode");
+  const box = $("#results");
+  if (!box.classList.contains("hidden")) return;
+  state.resumeAfter = state.playing;
+  setPlaying(false);
+  $("#intro").classList.add("hidden"); clearTimeout(showIntro.settle);
+  const metas = state.worlds.map((w) => w.meta);
+  $(".res-title").textContent = scenarioText(metas[0])[0];
+  $(".res-sub").textContent = "";
+  $(".res-table").innerHTML = "";
+  $(".res-note").textContent = "";
+  $(".res-wait").textContent = "Running the rest of the hour…";
+  box.classList.remove("ready", "hidden");
+  sound.start();
+  sound.music(true);
+  try {
+    const res = await state.source.finish();
+    if (box.classList.contains("hidden")) return;
+    const fmt = (k, v) => (k.endsWith("_s") && v ? (v >= 100 ? Math.round(v) : v.toFixed(1)) : String(v));
+    const head = `<tr><th></th>${res.map((r) => `<th>${NAMES[r.controller] || r.controller}</th>`).join("")}</tr>`;
+    const rows = RES_ROWS.map(([k, label, unit, better], i) => {
+      const vals = res.map((r) => r[k]);
+      const best = better && res.length > 1 && new Set(vals).size > 1 ? (better === "low" ? Math.min(...vals) : Math.max(...vals)) : null;
+      const cells = res.map((r) => {
+        const v = r[k], sub = k === "cycles_extended" ? `of ${r.cycles} walks` : unit;
+        return `<td class="${v === best ? "best" : ""}">${fmt(k, v)}<small>${sub}</small></td>`;
+      }).join("");
+      return `<tr style="transition-delay:${0.15 + i * 0.18}s"><td>${label}</td>${cells}</tr>`;
+    }).join("");
+    $(".res-table").innerHTML = head + rows;
+    const mins = Math.round(res[0].duration_s / 60);
+    $(".res-sub").textContent = `${res[0].peds} people crossed in ${mins} minutes` + (res.length > 1 ? ". Same people for both signals." : ".");
+    if (state.mine.size) $(".res-note").textContent = "People you added aren't in these totals.";
+    requestAnimationFrame(() => box.classList.add("ready"));
+  } catch (e) {
+    $(".res-wait").textContent = `Couldn't run to the end: ${e.message}`;
+  }
+}
+function closeResults(restart) {
+  const box = $("#results");
+  if (box.classList.contains("hidden")) return;
+  box.classList.add("hidden");
+  sound.music(false);
+  if (restart) { start(); setPlaying(true); } else setPlaying(state.resumeAfter);
+}
+$("#skipEnd").onclick = () => skipToEnd();
+$(".res-back").onclick = () => closeResults(false);
+$(".res-restart").onclick = () => closeResults(true);
 
 // Drop a replay log on the page to play it (works without the live simulator).
 addEventListener("dragover", (e) => e.preventDefault());
@@ -601,7 +667,7 @@ function setModeReplay() {
   state.mode = "replay";
   document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === "replay"));
   $("#scenario").classList.add("hidden"); $("#controller").classList.add("hidden"); $("#logsel").classList.remove("hidden");
-  $("#addBtn").classList.add("hidden"); setPlacing(false);
+  $("#addBtn").classList.add("hidden"); $("#skipEnd").classList.add("hidden"); setPlacing(false);
   start();
 }
 

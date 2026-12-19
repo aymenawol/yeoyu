@@ -9,6 +9,7 @@ way the browser sends JSON requests and gets back a list of JSON replies:
     {"op": "need", "until": 123.4}          -> {"type": "ticks", "data": [[tickA, tickB], ...]}
     {"op": "inject", "kind": "slow_walker", "side": 0}
         -> {"type": "injected", "ids": [...], "t": ..., "kind": ...}
+    {"op": "finish"}                         -> {"type": "finished", "results": [metrics per controller]}
     anything that fails                      -> {"type": "error", "message": "..."}
 """
 
@@ -16,9 +17,10 @@ from __future__ import annotations
 
 import json
 
-from crosswalk.controller import CONTROLLERS
-from crosswalk.sim import load_profiles, load_scenarios
+from crosswalk.controller import CONTROLLERS, get_controller
+from crosswalk.sim import load_profiles, load_scenarios, profile_for, scenario
 from crosswalk.sim.live import INJECT, LiveSession
+from crosswalk.sim.runner import run
 
 
 def scenarios_payload(engine: str) -> dict:
@@ -64,4 +66,18 @@ class Endpoint:
                 raise ValueError(f"unknown kind {kind!r}")
             ids = self.session.inject(kind, 1 if int(msg.get("side", 0)) else 0)
             return [{"type": "injected", "ids": ids, "t": self.session.t, "kind": kind}]
+        if op == "finish":
+            return [{"type": "finished", "results": finish(self.session)}]
         return []
+
+
+def finish(session: LiveSession) -> list[dict]:
+    """The whole scenario, start to end, for each controller in the session: the totals the
+    skip-to-end screen shows. Same seed, so the same people as the live view (drop-ins aside)."""
+    out = []
+    for s in session.sims:
+        m = s.meta
+        sc = scenario(m["scenario"])
+        r = run(sc, get_controller(m["controller"]), profile_for(m["profile"], sc), int(m["seed"]))
+        out.append({"controller": m["controller"], "duration_s": float(sc["duration_s"]), **r.metrics})
+    return out

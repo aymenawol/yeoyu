@@ -172,10 +172,7 @@ Append only. Each entry: date, who, decision, reason.
   (always shown on touch screens). M still mutes.
 - **Car light tones:** two rising notes when it turns green, two lower falling notes when it turns red,
   nothing for yellow. Only the right-hand (demonstrated) signal makes them, so compare mode doesn't
-  double up. The pedestrian walk chirp stays as it was.- **More cars, less rumble (same day):** the low traffic bed was masking the passing cars, and laptop
-  speakers barely play it anyway. The bed is now half as loud and the cars about three times louder.
-  Cars pass every 0.5 to 2 seconds while the car light is green (sometimes two close together) and every
-  2 to 6 seconds while it is red. Horns are rarer and quieter.
+  double up. The pedestrian walk chirp stays as it was.
 
 ## 2026-12-19 · Aymen (name)
 
@@ -200,4 +197,19 @@ Append only. Each entry: date, who, decision, reason.
 - **Adding people is visible now:** an "Add person" button in the dock lights both kerbs amber; kerbs
   also light up under the mouse, and once per visit after the first card. The picker has labels. Amber
   means "yours": people you add get amber brackets and an "Added" label that pulses for a few seconds.
+
+## 2026-12-19 · Aymen (skip to end, audio back, quieter marks)
+
+- **Audio back to the first street mix** (before "louder and more frequent cars"), with the low rumble
+  and the engine drone of passing cars about half as loud.
+- **Added people:** only amber brackets and the "Added" label; the pulse is gone.
+- **Kerbs:** pointer cursor and a "+ Add person" label at the mouse while over a kerb; the label hides
+  once you click, until the mouse leaves the kerb.
+- **Scenario card:** no dark backdrop behind it (its edge showed while the card moved); a stronger text
+  shadow keeps it readable.
+- **Skip to end:** a new `finish` message runs the whole scenario for each signal with the same seed
+  (the same people as the live view; drop-ins are not counted) and returns the experiment totals. The
+  results screen shows five numbers per signal, the better one in teal when comparing, over soft
+  generated music (pad chords and a few bell notes) while the street fades down. Back resumes where it
+  was; Restart starts the scenario again.
 
