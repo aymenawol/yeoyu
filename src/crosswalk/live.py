@@ -8,16 +8,8 @@ that streams simulation ticks. The browser owns the clock: it asks for ticks up
 to its playhead plus a short lookahead, so pause, slow motion and scrubbing
 happen in the browser while the simulator and controllers run unchanged.
 
-WebSocket messages (JSON):
-  browser -> server
-    {"op": "start", "scenario": "commute_peak", "controllers": ["fixed", "adaptive_A"], "profile": "KR", "seed": 1}
-    {"op": "need", "until": 123.4}            # simulate up to this time
-    {"op": "inject", "kind": "slow_walker", "side": 0}   # kinds: crosswalk.sim.live.INJECT
-  server -> browser
-    {"type": "meta", "sims": [meta, ...]}
-    {"type": "ticks", "data": [[tick_sim0, tick_sim1], ...]}
-    {"type": "injected", "ids": [...], "t": 12.3}
-    {"type": "error", "message": "..."}
+WebSocket messages are JSON, defined in crosswalk.sim.protocol (the web build runs
+that same module in the browser instead of over a socket).
 
 Standard library only (http.server and a minimal RFC 6455 WebSocket).
 """
@@ -37,9 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from crosswalk.controller import CONTROLLERS
-from crosswalk.sim import load_profiles, load_scenarios
-from crosswalk.sim.live import INJECT, LiveSession
+from crosswalk.sim.protocol import Endpoint, scenarios_payload
 
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "sim3d"
@@ -99,13 +89,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._websocket()
         if path in ("/", "/index.html"):
             return self._file(APP / "index.html")
-        if path == "/api/scenarios":
-            cfg = load_scenarios()
-            names = cfg["core"] + cfg["stretch"]
-            return self._json({"scenarios": [{"name": n, "length_m": float(cfg["scenarios"][n].get(
-                "length_m", cfg["defaults"]["length_m"]))} for n in names],
-                "controllers": CONTROLLERS, "profiles": list(load_profiles()), "inject": list(INJECT)})
-        if path == "/api/logs":
+        if path in ("/api/scenarios", "/api/scenarios.json"):
+            return self._json(scenarios_payload("server"))
+        if path in ("/api/logs", "/api/logs.json"):
             files = sorted(p.name for p in LOGS.glob("*.json")) if LOGS.exists() else []
             return self._json({"logs": files})
         if path.startswith("/logs/"):
@@ -147,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.flush()
         self.close_connection = True
-        session: LiveSession | None = None
+        endpoint = Endpoint()
         while True:
             frame = read_frame(self.rfile)
             if frame is None:
@@ -162,29 +148,11 @@ class Handler(BaseHTTPRequestHandler):
             if opcode != 0x1:
                 continue
             try:
-                msg = json.loads(data)
-                session = self._handle(msg, session)
-            except Exception as e:  # report and keep the connection
-                self._send_json({"type": "error", "message": f"{type(e).__name__}: {e}"})
-
-    def _handle(self, msg: dict, session: LiveSession | None) -> LiveSession | None:
-        op = msg.get("op")
-        if op == "start":
-            ctrls = [c for c in msg.get("controllers", ["adaptive_A"]) if c in CONTROLLERS] or ["adaptive_A"]
-            session = LiveSession(msg.get("scenario", "commute_peak"), ctrls, msg.get("profile", "KR"),
-                                  int(msg.get("seed", 1)))
-            self._send_json({"type": "meta", "sims": [s.meta for s in session.sims]})
-        elif op == "need" and session is not None:
-            ticks = session.step_until(float(msg["until"]))
-            if ticks:
-                self._send_json({"type": "ticks", "data": ticks})
-        elif op == "inject" and session is not None:
-            kind = msg.get("kind", "slow_walker")
-            if kind not in INJECT:
-                raise ValueError(f"unknown kind {kind!r}")
-            ids = session.inject(kind, 1 if int(msg.get("side", 0)) else 0)
-            self._send_json({"type": "injected", "ids": ids, "t": session.t, "kind": kind})
-        return session
+                replies = endpoint.handle(json.loads(data))
+            except ValueError as e:   # not JSON
+                replies = [{"type": "error", "message": f"{type(e).__name__}: {e}"}]
+            for r in replies:
+                self._send_json(r)
 
     def _send_json(self, obj):
         self._send(json.dumps(obj, separators=(",", ":")).encode())

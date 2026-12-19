@@ -131,3 +131,16 @@ Append only. Each entry: date, who, decision, reason.
 - **Totals** in the panel count from the start of the run (or the last scrub), so in side-by-side mode
   the two signals can be compared at a glance.
 
+## 2026-12-19 · Aymen (web version)
+
+- **Same Python in the browser, not a rewrite.** Pyodide runs src/crosswalk/sim and controller unchanged
+  in a Web Worker, so the website matches the experiments exactly (same code, same numpy random numbers).
+  The message protocol moved to `crosswalk.sim.protocol`, shared by the local server and the worker.
+- **Speed:** measured about 600x real time for two controllers side by side at rush hour, so 8x playback
+  has headroom. Cost: a first download of about 10 MB (cached afterwards), from the jsdelivr CDN, pinned
+  to Pyodide 314.0.8.
+- **Loading screen:** a dusk street where the zebra crossing is the progress bar; a faceless walker
+  crosses inside a camera-demo tracking box labelled with the download speed, and the walk signal counts
+  down the estimated seconds left. If Python can't start, it offers the recorded runs instead.
+- **No SinD data online:** the web build copies only simulated replay logs.
+

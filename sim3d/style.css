@@ -135,3 +135,56 @@ body.split:not(.idle):not(.nodock) #legend { opacity: 0; }
 #intro .watch::before { content: "Watch for: "; font-weight: 700; color: #f4f1ea; }
 #intro .cmp:empty { display: none; }
 #intro .go { margin-top: 14px; color: #8d8a83; font-size: 12.5px; }
+
+/* ---- loading screen (web build only, loader.js) ---- */
+#loader { display: none; }
+html.web #loader { display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center;
+  background: radial-gradient(120% 90% at 50% 40%, #1a1d27 0%, #0d0f14 62%); transition: opacity 0.9s ease; overflow: auto; }
+#loader.out { opacity: 0; pointer-events: none; }
+#loader::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.ld-in { width: min(900px, 94vw); text-align: center; padding: 24px 0; }
+.ld-kicker { color: var(--accent); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0;
+  animation: ldUp 0.8s 0.1s ease forwards; }
+.ld-title { margin: 10px 0 6px; font-size: clamp(24px, 4.2vw, 40px); font-weight: 800; letter-spacing: -0.01em; opacity: 0;
+  animation: ldUp 0.8s 0.25s ease forwards; }
+.ld-sub { margin: 0 0 18px; color: #b9b6af; font-size: 15px; opacity: 0; animation: ldUp 0.8s 0.4s ease forwards; }
+.ld-scene { width: 100%; height: auto; display: block; border-radius: 14px; overflow: hidden; opacity: 0;
+  animation: ldUp 1s 0.5s ease forwards; box-shadow: 0 30px 80px rgba(0,0,0,0.45); }
+@keyframes ldUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.ld-stripe { filter: drop-shadow(0 0 6px rgba(236, 232, 224, 0.35)); }
+.ld-flick { animation: ldFlick 4s infinite steps(1); }
+@keyframes ldFlick { 0%, 70% { opacity: 0.7; } 72% { opacity: 0.1; } 74%, 100% { opacity: 0.7; } }
+.ld-walkicon { fill: #f4f1ea; stroke: #f4f1ea; filter: drop-shadow(0 0 5px rgba(255,255,255,0.7)); }
+.ld-count { font: 700 22px/1 ui-monospace, Consolas, monospace; fill: #ff9b3d; filter: drop-shadow(0 0 4px rgba(255,155,61,0.6)); }
+#loader.ready .ld-count { fill: var(--accent); }
+.ld-boxrect { fill: none; stroke: #3ccf6a; stroke-width: 1.8; transition: stroke 0.4s; }
+.ld-tagbg { fill: rgba(12, 14, 18, 0.85); }
+.ld-tag { font: 600 11.5px/1 "Segoe UI", system-ui, sans-serif; fill: #fff; }
+.ld-bar { fill: #3ccf6a; transition: fill 0.4s; }
+#loader.ready .ld-boxrect { stroke: var(--accent); filter: drop-shadow(0 0 6px rgba(79,227,193,0.8)); }
+#loader.ready .ld-bar { fill: var(--accent); }
+.ld-torso, .ld-head { fill: #d9d5cc; }
+.ld-leg, .ld-arm { stroke: #d9d5cc; transform-box: fill-box; transform-origin: 50% 0%; }
+.ld-back { stroke: #a9a59d; }
+.ld-body { animation: ldBob 0.9s ease-in-out infinite; }
+.ld-leg.ld-front { animation: ldSwing 0.9s ease-in-out infinite; }
+.ld-leg.ld-back { animation: ldSwing 0.9s ease-in-out infinite reverse; }
+.ld-arm.ld-front { animation: ldSwingArm 0.9s ease-in-out infinite reverse; }
+.ld-arm.ld-back { animation: ldSwingArm 0.9s ease-in-out infinite; }
+@keyframes ldSwing { 0%, 100% { transform: rotate(24deg); } 50% { transform: rotate(-24deg); } }
+@keyframes ldSwingArm { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-20deg); } }
+@keyframes ldBob { 0%, 50%, 100% { transform: translateY(0); } 25%, 75% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .ld-body, .ld-leg, .ld-arm, .ld-flick { animation: none !important; } }
+
+.ld-status { margin-top: 18px; font-size: 15px; font-weight: 600; color: #ece8e0; font-variant-numeric: tabular-nums; min-height: 20px; }
+.ld-fact { margin: 12px auto 0; max-width: 620px; min-height: 44px; color: #b9b6af; font-size: 15px; line-height: 1.45; transition: opacity 0.35s; }
+.ld-fact.out { opacity: 0; }
+.ld-note { margin-top: 10px; color: #6f6c66; font-size: 12px; }
+.ld-failbox { display: none; margin-top: 12px; }
+#loader.failed .ld-failbox { display: block; }
+#loader.failed .ld-fact { display: none; }
+#loader.failed .ld-body, #loader.failed .ld-leg, #loader.failed .ld-arm { animation-play-state: paused; }
+.ld-err { color: #ff9d94; font: 12px/1.4 ui-monospace, Consolas, monospace; margin: 0 0 12px; }
+.ld-fallback { height: 36px; padding: 0 16px; font-size: 14px; background: rgba(79,227,193,0.16); border-color: rgba(79,227,193,0.5); color: #dffdf5; }

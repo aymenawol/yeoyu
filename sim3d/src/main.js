@@ -8,7 +8,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { LiveSource, ReplaySource, fetchJSON, sample } from "./data.js";
+import { LiveSource, ReplaySource, fetchJSON, sample, browserEngine } from "./data.js";
+import { loader } from "./loader.js";
 import { CrossingWorld } from "./world.js";
 import { Sound } from "./audio.js";
 import { Overlay } from "./overlay.js";
@@ -216,7 +217,7 @@ async function start() {
   if (state.mode === "live") {
     const ctrls = state.compare ? ["fixed", state.controller === "fixed" ? "adaptive_A" : state.controller] : [state.controller];
     state.source = new LiveSource({
-      scenario: state.scenario, controllers: ctrls,
+      scenario: state.scenario, controllers: ctrls, engine: state.engine,
       onMeta: (metas) => { if (state.run === myRun) buildWorlds(metas); },
       onError: (msg) => toast(msg, 4000),
     });
@@ -232,7 +233,7 @@ async function start() {
       } else toast("No matching fixed-timing log to compare with");
     }
     try {
-      const logs = await Promise.all(files.map((f) => (state.logCache?.[f]) || fetchJSON(`/logs/${encodeURIComponent(f)}`)));
+      const logs = await Promise.all(files.map((f) => (state.logCache?.[f]) || fetchJSON(`logs/${encodeURIComponent(f)}`)));
       if (state.run !== myRun) return;
       state.source = new ReplaySource(logs);
       state.t = state.prevT = state.source.t0;
@@ -387,6 +388,8 @@ $("#logsel").onchange = () => start();
 
 function setMode(mode) {
   if (mode === "live" && !state.serverUp) return toast("Live mode needs the server: python -m crosswalk.live", 4000);
+  if (mode === "live" && state.engine === "browser" && !browserEngine().ready)
+    return toast(browserEngine().failed ? "Python couldn't start in this browser. Replay still works." : "Still loading Python…", 3000);
   state.mode = mode;
   document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
   $("#scenario").classList.toggle("hidden", mode !== "live");
@@ -528,14 +531,15 @@ async function boot() {
   setPlaying(true);
   wake();
   try {
-    const api = await fetchJSON("/api/scenarios");
+    const api = await fetchJSON("api/scenarios.json");
     state.serverUp = true;
+    state.engine = api.engine || "server";
     state.scenarios = api.scenarios.map((s) => s.name);
     $("#scenario").innerHTML = state.scenarios.map((n) => `<option value="${n}">${n.replace(/_/g, " ")}</option>`).join("");
     $("#scenario").value = state.scenario;
     $("#controller").innerHTML = api.controllers.map((c) => `<option value="${c}">${LABEL[c] || c}</option>`).join("");
     $("#controller").value = state.controller;
-    state.logs = (await fetchJSON("/api/logs")).logs;
+    state.logs = (await fetchJSON("api/logs.json")).logs;
   } catch (e) {
     state.serverUp = false;
   }
@@ -544,7 +548,23 @@ async function boot() {
   if (q.get("cam")) setCam(q.get("cam"));
   if (q.get("compare") === "1") { state.compare = true; $("#compare").classList.add("on"); }
   if (q.get("scenario")) { state.scenario = q.get("scenario"); $("#scenario").value = state.scenario; }
-  if (state.serverUp && q.get("mode") !== "replay") setMode("live");
+  if (state.engine === "browser" && q.get("mode") !== "replay") {
+    // Web build: Python loads in a worker behind the loading screen, then live mode starts.
+    const eng = browserEngine((m) => loader.update(m));
+    try {
+      await eng.whenReady;
+      loader.finish();
+      setMode("live");
+    } catch (e) {
+      loader.fail(e.message, () => (state.logs.length ? setModeReplay() : toast("No recorded runs in this build", 4000)));
+      if (!loader.active) setModeReplay();
+    }
+  } else if (state.serverUp && q.get("mode") !== "replay") setMode("live");
+  else if (state.engine === "browser") {
+    loader.hide();
+    browserEngine().whenReady.catch(() => {});   // keep loading Python quietly, so Live works when chosen
+    if (state.logs.length) setModeReplay();
+  }
   else if (state.logs.length) setModeReplay();
   else toast("Start the server with: python -m crosswalk.live (or drop a replay log here)", 6000);
   requestAnimationFrame(frame);
