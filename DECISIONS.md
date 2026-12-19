@@ -120,3 +120,14 @@ Append only. Each entry: date, who, decision, reason.
 - **Replay fallback:** replay logs have no kerb side or approach distance, so the client infers the side from the first waiting zone and the approach from the time since the person appeared. Replay extension events glow but the extension total is not in the logs.
 - **Known limits:** the emergency vehicle has no siren model (the log has no vehicle type); vehicles are drawn in the approach lanes only, as the simulator models one approach.
 
+## 2026-12-18 · Aymen (3D simulator: boxes and text)
+
+- **Reverses "no on-screen text".** Watching without words did not explain what was happening, so the
+  3D view now has camera-demo-style tracking boxes with speeds, a stage panel per view, decision
+  captions and a scenario card. `T` hides all of it for a clean shot.
+- **Units:** m/s for people (walking-speed standards use it), km/h for cars (easier for an audience).
+- **Box colours** match the 3D figures: green will make it, red won't, teal just got extra time,
+  dashed white waiting. Boxes are HTML over the canvas, so they stay sharp at any resolution.
+- **Totals** in the panel count from the start of the run (or the last scrub), so in side-by-side mode
+  the two signals can be compared at a glance.
+
