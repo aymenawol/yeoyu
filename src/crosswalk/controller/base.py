@@ -27,6 +27,7 @@ DEFAULTS = {
     "fallback_health": 0.5,
     "recover_health": 0.7,
     "empty_hold_s": 2.0,
+    "veh_max_green_s": 40.0,
 }
 
 
@@ -205,23 +206,33 @@ class RuleController:
             self._enter(Phase.VEH_YELLOW, self.yellow_s)
 
     def _serve(self, obs: Observation) -> tuple[bool, str]:
-        if not self.group_hold:
-            return True, ""
+        """Decide whether to end vehicle green for a waiting pedestrian (minimum green already served).
+
+        Every non-fixed controller has vehicle detection: green continues while
+        vehicles are queued (gap-out when the queue empties) up to
+        veh_max_green_s, and never so long that a pedestrian waits past
+        ped_max_wait_s. adaptive_A/B add group hold (rule 2), which can end
+        green sooner for a group, a long wait or a slow walker.
+        """
         t = obs.t
         waiting = [p for p in obs.peds if p.zone in WAITING]
         longest = max([p.wait_s for p in waiting] + [t - self.call_since])
         n = len(waiting)
-        group = self._param("group_size", t)
-        if n >= group:
-            return True, f"group_served: {n} waiting (group size {group:g})"
-        if longest >= self._param("hold_max_s", t) - EPS:
-            return True, f"group_served: longest wait {longest:.0f} s reached hold limit"
         if longest >= self._param("ped_max_wait_s", t) - self.yellow_s - self.all_red_s - EPS:
-            return True, f"group_served: longest wait {longest:.0f} s at the maximum"
-        if any(p.kind in SLOW_KINDS for p in waiting):
-            return True, f"group_served: slow walker waiting ({n} waiting)"
+            return True, f"group_served: longest wait {longest:.0f} s at the maximum" if self.group_hold else ""
+        if self.group_hold:
+            group = self._param("group_size", t)
+            if n >= group:
+                return True, f"group_served: {n} waiting (group size {group:g})"
+            if longest >= self._param("hold_max_s", t) - EPS:
+                return True, f"group_served: longest wait {longest:.0f} s reached hold limit"
+            if any(p.kind in SLOW_KINDS for p in waiting):
+                return True, f"group_served: slow walker waiting ({n} waiting)"
+        tag = "group_served: " if self.group_hold else ""
         if obs.veh_queue == 0:
-            return True, f"group_served: no vehicles queued ({n} waiting)"
+            return True, f"{tag}no vehicles queued ({n} waiting)" if tag else ""
+        if self.elapsed >= self._param("veh_max_green_s", t) - EPS:
+            return True, f"{tag}vehicle max green reached ({n} waiting)" if tag else ""
         return False, ""
 
     # ------------------------------------------------------------ WALK

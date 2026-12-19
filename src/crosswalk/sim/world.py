@@ -19,7 +19,7 @@ LATE_MIN_SHARE = 0.5   # assumption: late entrants need the countdown to show ha
 
 class Ped:
     __slots__ = ("id", "a", "zone", "pos", "to_kerb", "kerb_t", "step_t", "done_t", "react_left",
-                 "late_decided", "stranded")
+                 "late_decided", "stranded", "served_t")
 
     def __init__(self, pid: int, a: Arrival, approach_m: float):
         self.id = pid
@@ -33,6 +33,7 @@ class Ped:
         self.react_left = 0.0
         self.late_decided = False
         self.stranded = False
+        self.served_t: float | None = None   # when WALK first showed while this person waited
 
 
 class World:
@@ -121,6 +122,8 @@ class World:
             for p in self.peds:
                 if p.zone == "waiting":
                     p.react_left = p.a.react
+                    if p.served_t is None:
+                        p.served_t = t
                     p.late_decided = False
         if new_phase and phase is Phase.CLEARANCE:
             for p in self.peds:
@@ -138,6 +141,8 @@ class World:
                     p.zone = "waiting"
                     p.kerb_t = end + p.to_kerb / p.a.speed
                     p.react_left = dt if phase in WALKING else p.a.react
+                    if phase in WALKING:
+                        p.served_t = p.kerb_t
             elif z == "waiting":
                 if phase is Phase.WALK:
                     p.react_left -= dt

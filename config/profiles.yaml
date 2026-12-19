@@ -12,6 +12,7 @@ US:
   hold_max_s: 30           # assumption; sweep 15 to 60
   ped_max_wait_s: 90       # assumption; not above the fixed baseline's worst wait
   veh_min_green_s: 15      # assumption
+  veh_max_green_s: 40      # assumption: vehicle green ends by here once someone waits (max-out)
   approach_zone_m: 8       # assumption, about 6 s of walking
   speed_floor_mps: 0.3     # floor on smoothed speed in the extension rule
   ext_margin_s: 2          # added to the largest time needed in the extension rule
@@ -31,6 +32,7 @@ KR:
   hold_max_s: 30
   ped_max_wait_s: 90
   veh_min_green_s: 15
+  veh_max_green_s: 40      # assumption: vehicle green ends by here once someone waits (max-out)
   approach_zone_m: 8
   speed_floor_mps: 0.3
   ext_margin_s: 2
@@ -50,6 +52,7 @@ KR_PROTECTED:
   hold_max_s: 30
   ped_max_wait_s: 90
   veh_min_green_s: 15
+  veh_max_green_s: 40      # assumption: vehicle green ends by here once someone waits (max-out)
   approach_zone_m: 8
   speed_floor_mps: 0.3
   ext_margin_s: 2
