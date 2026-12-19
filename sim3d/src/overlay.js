@@ -59,7 +59,6 @@ export class Overlay {
 
   // mine: person id -> time (performance.now) they were added by the viewer; they get amber marks.
   draw(worlds, cam, split, show, mine = new Map()) {
-    const now = performance.now();
     this.used = 0;
     this.layer.classList.toggle("off", !show);
     if (show) worlds.forEach((w, i) => {
@@ -89,7 +88,6 @@ export class Overlay {
         if (added !== undefined) {
           if (cls === "ok" || cls === "wait") cls = "you";
           if (!label) label = "Added";
-          if (now - added < 4000) cls += " fresh";
         }
         this._set(this._tag(), r, cls, label, frac, info.opacity);
       }

@@ -72,7 +72,10 @@ export class LiveSource {
       this.lastInjected = m;
       const aid = { wheelchair: "wheelchair", slow_walker: "cane" }[m.kind];
       if (aid) for (const id of m.ids) this.aids.set(id, aid);
+    } else if (m.type === "finished") {
+      this._finished?.(m.results);
     } else if (m.type === "error") {
+      this._finishFail?.(new Error(m.message));
       this.pending = false;
       this.onError && this.onError(m.message);
     }
@@ -88,6 +91,15 @@ export class LiveSource {
   }
   inject(kind, side) {
     if (this.isOpen()) this.send({ op: "inject", kind, side });
+  }
+  // Totals for the whole scenario, start to end, per controller.
+  finish() {
+    if (!this.isOpen()) return Promise.reject(new Error("The simulator isn't connected"));
+    return new Promise((resolve, reject) => {
+      this._finished = (r) => { this._finished = this._finishFail = null; resolve(r); };
+      this._finishFail = (e) => { this._finished = this._finishFail = null; reject(e); };
+      this.send({ op: "finish" });
+    });
   }
   close() {
     this.closed = true;
