@@ -5,7 +5,17 @@
 
 export const NAMES = {
   fixed: "Today's signal", actuated: "Push-button signal", extend_only: "Extra-time-only signal",
-  adaptive_A: "Our AI signal", adaptive_B: "Our AI signal", stub_fixed: "Today's signal",
+  adaptive_A: "AI signal A", adaptive_B: "AI signal B", stub_fixed: "Today's signal",
+};
+
+// One plain sentence per signal, for the scenario card and the menu.
+export const ABOUT = {
+  fixed: "Same timing every cycle, whether anyone is there or not.",
+  stub_fixed: "Same timing every cycle, whether anyone is there or not.",
+  actuated: "Only gives a walk when someone presses the button.",
+  extend_only: "A camera adds time for slow walkers, but never gives any back.",
+  adaptive_A: "Our design. Adds time for slow walkers, lets small groups cross together, and ends the walk early once everyone is across. Always runs the full countdown, so it works under today's rules.",
+  adaptive_B: "Like A, but it can also cut the flashing countdown short once the crossing is empty. Faster for cars, but needs a rule change.",
 };
 
 // [title, one sentence, what to watch]

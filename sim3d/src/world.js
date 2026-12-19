@@ -116,6 +116,15 @@ export class CrossingWorld {
       hit.userData.side = side;
       s.add(hit);
       this.kerbs.push(hit);
+      // Amber patch over the same area: lights up while adding someone, or when the mouse is over it.
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.5),
+        new THREE.MeshBasicMaterial({ color: "#ffb547", transparent: true, opacity: 0, depthWrite: false }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(0, KERB_H + 0.03, sz * (L / 2 + 2.2));
+      glow.userData.keep = true;
+      glow.visible = false;
+      s.add(glow);
+      (this.kerbGlow ||= []).push(glow);
       // Tactile paving at the crossing.
       const tactile = new THREE.Mesh(new THREE.BoxGeometry(BAND * 2, 0.012, 0.7),
         new THREE.MeshStandardMaterial({ color: "#9b8a5c", roughness: 0.7 }));
@@ -446,6 +455,15 @@ export class CrossingWorld {
     this._lastTickT = null;
     this._lastPhase = undefined;
     this._snap = true;
+  }
+
+  // level per side, 0..1; pulses so it reads as "you can click here".
+  setKerbGlow(levels, time) {
+    this.kerbGlow?.forEach((g, i) => {
+      const lv = levels[i] || 0;
+      g.visible = lv > 0.01;
+      g.material.opacity = lv * (0.22 + 0.12 * Math.sin(time * 4.5));
+    });
   }
 
   dispose() {

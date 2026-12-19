@@ -13,11 +13,13 @@ import { loader } from "./loader.js";
 import { CrossingWorld } from "./world.js";
 import { Sound } from "./audio.js";
 import { Overlay } from "./overlay.js";
-import { StoryPanel, scenarioText, NAMES } from "./story.js";
+import { StoryPanel, scenarioText, NAMES, ABOUT } from "./story.js";
 
 const $ = (s) => document.querySelector(s);
-const LABEL = { fixed: "Fixed timing (today)", actuated: "Push button", extend_only: "Extension only",
-                adaptive_A: "Adaptive A", adaptive_B: "Adaptive B" };
+const LABEL = { fixed: "Today's signal", actuated: "Push button", extend_only: "Extra time only",
+                adaptive_A: "AI signal A · works today", adaptive_B: "AI signal B · needs a rule change" };
+const CAMS = ["street", "cars", "signal", "overhead", "orbit", "free"];
+const CAM_NAME = { street: "Street", cars: "Cars", signal: "Signal", overhead: "Overhead", orbit: "Orbit", free: "Free" };
 const CONTROLLER_RE = /(stub_fixed|fixed|actuated|extend_only|adaptive_A|adaptive_B)/;
 
 // ------------------------------------------------------------------ renderer and post
@@ -117,6 +119,7 @@ addEventListener("resize", resize);
 const state = {
   mode: "live", scenario: "senior_zone_30m", controller: "adaptive_A", compare: false, split: false,
   t: 0, prevT: 0, playing: true, speed: 1, source: null, worlds: [], cam: "orbit", debug: false,
+  seenScenarios: new Set(), mine: new Map(), placing: false, hoverKerb: null,
   logs: [], scenarios: [], serverUp: false, lastCount: null, lastLocator: 0, lastPhase: null, text: true, stories: [],
 };
 const sound = new Sound();
@@ -139,6 +142,13 @@ function presetFor(name, L, time) {
   switch (name) {
     case "street": return { pos: [-8.5, 1.45, -h - 4.2], target: [2, 1.2, -h * 0.1], fov: 46, aperture: 0.00012 };
     case "signal": return { pos: [4.6, 2.45, -h + 2.6], target: [2.6, 2.6, -h - 0.4], fov: 32, aperture: 0.00042 };
+    case "cars": {
+      // A driver's eye in the middle of the road, far enough back to see the signals, the crossing and both kerbs.
+      const d = 10 + L * 0.42, W = h + 3.5;
+      const hfov = 2 * Math.atan(W / d);
+      const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / camera.aspect)) + 4;
+      return { pos: [-d, 1.3, 0], target: [4, 1.15, 0], fov: Math.min(80, Math.max(30, fov)), aperture: 0.00003 };
+    }
     case "overhead": return { pos: [-4, L * 1.25 + 16, -L * 0.27 - 6], target: [0, 0, L * 0.15], fov: 38, aperture: 0.00003 };
     case "orbit": default: {
       // An ellipse that stays inside the street corridor (buildings line both sides).
@@ -149,7 +159,8 @@ function presetFor(name, L, time) {
 }
 function setCam(name) {
   state.cam = name;
-  document.querySelectorAll("#cams button").forEach((b) => b.classList.toggle("on", b.dataset.cam === name));
+  document.querySelectorAll("#camMenu button").forEach((b) => b.classList.toggle("on", b.dataset.cam === name));
+  $("#camBtn span").textContent = CAM_NAME[name] || name;
   controls.enabled = name === "free";
   if (name === "free") controls.target.copy(camTarget);
 }
@@ -213,6 +224,7 @@ async function start() {
   state.t = state.prevT = 0;
   state.lastCount = null;
   state.lastIdx = null;
+  state.mine.clear();
   const myRun = (state.run = (state.run || 0) + 1);
   if (state.mode === "live") {
     const ctrls = state.compare ? ["fixed", state.controller === "fixed" ? "adaptive_A" : state.controller] : [state.controller];
@@ -304,7 +316,14 @@ function frame(ts) {
   grade.uniforms.time.value = ts / 1000;
   if (views.views.length) composer.render(dtReal);
   else { renderer.setRenderTarget(null); renderer.setClearColor(0x0d0f14, 1); renderer.clear(); }
-  overlay.draw(state.worlds, camera, state.split, state.text);
+  // People the viewer just added get amber marks.
+  const inj = state.source?.lastInjected;
+  if (inj && inj !== state.seenInjected) { state.seenInjected = inj; for (const id of inj.ids) state.mine.set(id, performance.now()); }
+  overlay.draw(state.worlds, camera, state.split, state.text, state.mine);
+  // Kerbs light up amber while adding someone, during the first tip, or under the mouse.
+  const tip = performance.now() < (state.tipUntil || 0);
+  state.worlds.forEach((w, i) => w.setKerbGlow([0, 1].map((side) =>
+    state.mode !== "live" ? 0 : state.placing || tip ? 1 : state.hoverKerb && state.hoverKerb[0] === i && state.hoverKerb[1] === side ? 0.8 : 0), ts / 1000));
   if (frameN++ === 20) $("#fade").classList.add("out");
   adaptQuality(dtReal);
   debugClock += dtReal;
@@ -402,9 +421,20 @@ $("#sound").onclick = () => {
 volEl.oninput = () => { sound.start(); sound.setVolume(+volEl.value); if (+volEl.value === 0) sound.setEnabled(false); showVol(); };
 // Audio may only start after a gesture: the first click, tap or key anywhere starts the street.
 addEventListener("pointerdown", () => sound.start(), { capture: true });
-$("#hint").onclick = () => $("#keys").classList.toggle("hidden");
 $("#compare").onclick = () => { state.compare = !state.compare; $("#compare").classList.toggle("on", state.compare); start(); };
-document.querySelectorAll("#cams button").forEach((b) => (b.onclick = () => setCam(b.dataset.cam)));
+// Camera drop-up: the button shows the current camera; clicking it opens the list above.
+const camMenu = $("#camMenu");
+$("#camBtn").onclick = (e) => { e.stopPropagation(); camMenu.classList.toggle("hidden"); };
+document.querySelectorAll("#camMenu button").forEach((b) => (b.onclick = () => { setCam(b.dataset.cam); camMenu.classList.add("hidden"); }));
+addEventListener("pointerdown", (e) => { if (!e.target.closest("#camwrap")) camMenu.classList.add("hidden"); });
+
+// Help and about, under the volume control.
+function toggleHelp(open = $("#help").classList.contains("hidden")) {
+  $("#help").classList.toggle("hidden", !open);
+  $("#hint").classList.toggle("on", open);
+}
+$("#hint").onclick = () => toggleHelp();
+$("#help .help-x").onclick = () => toggleHelp(false);
 document.querySelectorAll("#mode button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
 $("#scenario").onchange = (e) => { state.scenario = e.target.value; start(); };
 $("#controller").onchange = (e) => { state.controller = e.target.value; start(); };
@@ -419,6 +449,8 @@ function setMode(mode) {
   $("#scenario").classList.toggle("hidden", mode !== "live");
   $("#controller").classList.toggle("hidden", mode !== "live");
   $("#logsel").classList.toggle("hidden", mode !== "replay");
+  $("#addBtn").classList.toggle("hidden", mode !== "live");
+  if (mode !== "live") setPlacing(false);
   start();
 }
 
@@ -437,6 +469,20 @@ function showIntro() {
   box.querySelector(".cmp").textContent = metas.length > 1
     ? `Left: ${NAMES[metas[0].controller] || metas[0].controller}. Right: ${NAMES[metas[1].controller] || metas[1].controller}. Same people, same moment.`
     : "";
+  // What the signal being shown does (the right-hand one when comparing).
+  const c = metas[metas.length - 1].controller, sig = box.querySelector(".sig");
+  sig.innerHTML = "";
+  if (ABOUT[c]) { const b = document.createElement("b"); b.textContent = `${NAMES[c] || c}: `; sig.append(b, ABOUT[c]); }
+  // The first time a scenario appears it opens in the middle of the screen, then settles bottom left.
+  // After that it opens straight in the bottom left.
+  clearTimeout(showIntro.settle);
+  const first = !state.seenScenarios.has(metas[0].scenario);
+  state.seenScenarios.add(metas[0].scenario);
+  box.style.transition = "none";
+  box.classList.toggle("center", first);
+  void box.offsetWidth;
+  box.style.transition = "";
+  if (first) showIntro.settle = setTimeout(() => box.classList.remove("center"), 2600);
   box.classList.remove("hidden");
   state.wasPlaying = state.playing;
   setPlaying(false);
@@ -444,7 +490,10 @@ function showIntro() {
 function hideIntro() {
   if ($("#intro").classList.contains("hidden")) return;
   $("#intro").classList.add("hidden");
+  clearTimeout(showIntro.settle);
   setPlaying(true);
+  // Once per visit, show where people can be added.
+  if (!state.tipShown && state.mode === "live") { state.tipShown = true; state.tipUntil = performance.now() + 4500; toast("Tip: press Add person, or click a kerb, to add someone", 4500); }
 }
 $("#intro").onclick = () => { sound.start(); hideIntro(); };
 
@@ -465,7 +514,9 @@ addEventListener("keydown", (e) => {
   if (k === " ") { e.preventDefault(); setPlaying(!state.playing); }
   else if (k === "arrowleft") scrubTo(state.t - 5);
   else if (k === "arrowright") scrubTo(state.t + 5);
-  else if ("12345".includes(k) && k) setCam(["street", "signal", "overhead", "orbit", "free"][+k - 1]);
+  else if ("123456".includes(k) && k) setCam(CAMS[+k - 1]);
+  else if (k === "a") $("#addBtn").click();
+  else if (k === "?" || k === "/") toggleHelp();
   else if (k === "c") $("#compare").click();
   else if (k === "d") { state.debug = !state.debug; $("#debug").classList.toggle("hidden", !state.debug); for (const w of state.worlds) w.debugLabels = state.debug; }
   else if (k === "h") document.body.classList.toggle("nodock");
@@ -473,7 +524,7 @@ addEventListener("keydown", (e) => {
   else if (k === "i") { if ($("#intro").classList.contains("hidden")) showIntro(); else hideIntro(); }
   else if (k === "m") $("#sound").click();
   else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
-  else if (k === "escape") hideDropin();
+  else if (k === "escape") { hideDropin(); setPlacing(false); toggleHelp(false); camMenu.classList.add("hidden"); }
   wake();
 });
 
@@ -486,23 +537,40 @@ function wake() {
 }
 addEventListener("pointermove", wake);
 
-// Click a kerb to drop someone in (live mode).
+// Adding people (live mode): press Add person (or A) and click a kerb, or click a kerb directly.
+// Kerbs light up amber under the mouse and while placing; the picker opens where you clicked.
 const ray = new THREE.Raycaster();
 let downAt = null, dropSide = 0;
+function kerbAt(x, y) {
+  if (!state.worlds.length) return null;
+  let ix = 0, x0 = 0, w = innerWidth;
+  if (state.split) { ix = x < innerWidth / 2 ? 0 : 1; w = innerWidth / 2; x0 = ix * w; }
+  ray.setFromCamera(new THREE.Vector2(((x - x0) / w) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const hit = ray.intersectObjects(state.worlds[ix].kerbs, false)[0];
+  return hit ? [ix, hit.object.userData.side] : null;
+}
+function setPlacing(on) {
+  state.placing = on && state.mode === "live";
+  document.body.classList.toggle("placing", state.placing);
+  $("#placehint").classList.toggle("hidden", !state.placing);
+}
+$("#addBtn").onclick = () => { hideDropin(); setPlacing(!state.placing); };
+canvas.addEventListener("pointermove", (e) => {
+  if (state.mode !== "live" || e.buttons) { state.hoverKerb = null; document.body.classList.remove("overkerb"); return; }
+  state.hoverKerb = kerbAt(e.clientX, e.clientY);
+  document.body.classList.toggle("overkerb", !!state.hoverKerb);
+});
+canvas.addEventListener("pointerleave", () => { state.hoverKerb = null; document.body.classList.remove("overkerb"); });
 canvas.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; sound.start(); });
 canvas.addEventListener("pointerup", (e) => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
   downAt = null;
   hideDropin();
-  if (!state.worlds.length) return;
-  let ix = 0, x0 = 0, w = innerWidth;
-  if (state.split) { ix = e.clientX < innerWidth / 2 ? 0 : 1; w = innerWidth / 2; x0 = ix * w; }
-  const ndc = new THREE.Vector2(((e.clientX - x0) / w) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(state.worlds[ix].kerbs, false)[0];
-  if (!hit) return;
-  if (state.mode !== "live") return toast("Drop-ins work in live mode");
-  dropSide = hit.object.userData.side;
+  const k = kerbAt(e.clientX, e.clientY);
+  if (!k) { if (state.placing) toast("Click one of the amber kerbs"); return; }
+  if (state.mode !== "live") return toast("Adding people works in live mode");
+  dropSide = k[1];
+  setPlacing(false);
   const d = $("#dropin");
   d.style.left = `${e.clientX}px`;
   d.style.top = `${e.clientY}px`;
@@ -512,7 +580,7 @@ function hideDropin() { $("#dropin").classList.add("hidden"); }
 document.querySelectorAll("#dropin button").forEach((b) => (b.onclick = () => {
   state.source?.inject(b.dataset.kind, dropSide);
   hideDropin();
-  toast(`${b.title} added to the ${dropSide ? "far" : "near"} kerb`);
+  toast(`${b.title} added to the ${dropSide ? "far" : "near"} kerb. Look for the amber marker.`, 3000);
 }));
 
 // Drop a replay log on the page to play it (works without the live simulator).
@@ -533,6 +601,7 @@ function setModeReplay() {
   state.mode = "replay";
   document.querySelectorAll("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === "replay"));
   $("#scenario").classList.add("hidden"); $("#controller").classList.add("hidden"); $("#logsel").classList.remove("hidden");
+  $("#addBtn").classList.add("hidden"); setPlacing(false);
   start();
 }
 
