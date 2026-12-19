@@ -63,7 +63,7 @@ export class StoryPanel {
         <div class="bug-line"><i></i></div>
         <div class="bug-foot"><span>Left in the road at red</span><b>0</b></div>
       </div>
-      <div class="lt"><span class="lt-tag"></span><span class="lt-text"></span></div>`;
+      <div class="lt"><span class="lt-tag"></span><span class="lt-text"></span><button class="hide-text" type="button">Hide</button></div>`;
     this.q = (s) => this.el.querySelector(s);
     this.q(".bug-who").textContent = NAMES[meta.controller] || meta.controller;
     this.el.classList.toggle("ours", /adaptive/.test(meta.controller));

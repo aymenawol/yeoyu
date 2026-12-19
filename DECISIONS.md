@@ -237,4 +237,11 @@ Append only. Each entry: date, who, decision, reason.
 - **Captions button** (key L) in the top-right stack hides the bottom-left text: the short captions, and
   scenario cards no longer open by themselves (I still shows one).
 - **Street is the default camera.**
+- **Instant drop-ins.** The view plays 1–2 s behind the simulator (it buffers ahead), so a new person
+  used to appear only when playback caught up. `LiveSession` now keeps a snapshot every second; a
+  drop-in sends the time on screen, the simulator rewinds to it (re-run ticks are identical, tested in
+  `tests/live/test_rewind.py`), adds the person there, and the view drops the ticks it had past that
+  point. A drop-in clears older snapshots so a later rewind never loses it.
+- **Captions button replaced** by a small white "Hide" under the scenario card and under each caption;
+  it hides both for the visit, and L brings them back.
 

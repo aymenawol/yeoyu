@@ -10,6 +10,8 @@ the same people under each controller, and a live drop-in reaches all of them.
 
 from __future__ import annotations
 
+import copy
+
 import numpy as np
 
 from crosswalk.controller import get_controller, ped_time_s
@@ -94,20 +96,62 @@ class LiveSession:
         self.sims = [LiveSim(scenario_name, c, profile, seed) for c in controllers]
         self.seed = seed
         self.n_injected = 0
+        # The view plays a second or two behind the simulator. Snapshots every SNAP_TICKS let a
+        # drop-in rewind to the moment on screen, so the person appears at once.
+        self._snaps: list[tuple[float, list[LiveSim]]] = []
+
+    SNAP_TICKS = 10
+    MAX_SNAPS = 30
+
+    def _copy(self, sims: list[LiveSim]) -> list[LiveSim]:
+        # Pre-drawn arrival lists never change while stepping: share them instead of copying.
+        memo = {}
+        for s in sims:
+            memo[id(s.world.arrivals)] = s.world.arrivals
+            memo[id(s.world.vehicles.arrivals)] = s.world.vehicles.arrivals
+        return copy.deepcopy(sims, memo)
+
+    def _snap(self) -> None:
+        self._snaps.append((self.t, self._copy(self.sims)))
+        del self._snaps[:-self.MAX_SNAPS]
+
+    def rewind(self, at: float) -> bool:
+        """Go back to the tick at time `at` (stepping on from the nearest snapshot before it).
+        Ticks re-run this way come out the same as before. False when `at` is too far back."""
+        if at >= self.t:
+            return False
+        base = [snap for snap in self._snaps if snap[0] <= at + 1e-9]
+        if not base:
+            return False
+        t0, sims = base[-1]
+        self._snaps = [snap for snap in self._snaps if snap[0] <= t0]
+        self.sims = self._copy(sims)
+        while self.t < at - 1e-9:
+            for s in self.sims:
+                s.step()
+        return True
 
     @property
     def t(self) -> float:
         return self.sims[0].t
 
-    def inject(self, kind: str, side: int) -> list[int]:
+    def inject(self, kind: str, side: int, at: float | None = None) -> list[int]:
+        """Add people now, or at time `at` if the view is behind (the simulator rewinds to it)."""
+        if at is not None:
+            self.rewind(at)
         self.n_injected += 1
         ids = []
         for s in self.sims:   # same draw for every controller, so everyone sees the same person
             ids = s.inject(kind, side, np.random.default_rng([self.seed, 99, self.n_injected]))
+        # A later rewind must never go back past this drop-in and lose it.
+        self._snaps = []
+        self._snap()
         return ids
 
     def step_until(self, until: float, max_ticks: int = 600) -> list[list[dict]]:
         out = []
         while self.t < until and len(out) < max_ticks:
+            if self.sims[0].n % self.SNAP_TICKS == 0 and (not self._snaps or self._snaps[-1][0] < self.t):
+                self._snap()
             out.append([s.step() for s in self.sims])
         return out

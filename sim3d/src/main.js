@@ -291,6 +291,7 @@ function frame(ts) {
       else if (t >= src.tEnd) { t = src.t0; for (const w of state.worlds) w.reset(); for (const p of state.stories) p.reset(); state.prevT = t; state.lastIdx = null; }
       state.t = t;
     }
+    if (src.cut) { src.cut = false; state.lastIdx = null; }
     src.feed(state.t, Math.max(2, state.speed * 1.2));
     if (src.kind === "live" && src.frames.length > 7000) { src.frames.splice(0, 1000); state.lastIdx = null; }
     const dtSim = state.t - state.prevT;
@@ -411,21 +412,20 @@ const showVol = () => {
   $("#sound").title = sound.enabled ? "Mute (M)" : "Unmute (M)";
 };
 showVol();
-// Bottom-left text on or off: the short captions and the scenario card. Remembered between visits.
-state.captions = localStorage.getItem("yeoyu.captions") !== "0";
-const showCaps = () => {
-  document.body.classList.toggle("nocaptions", !state.captions);
-  $("#capBtn").classList.toggle("off", !state.captions);
-  $("#capBtn").title = state.captions ? "Hide captions (L)" : "Show captions (L)";
-};
-showCaps();
-$("#capBtn").onclick = () => {
-  state.captions = !state.captions;
-  localStorage.setItem("yeoyu.captions", state.captions ? "1" : "0");
-  if (!state.captions) hideIntro();
-  showCaps();
-  toast(state.captions ? "Captions on" : "Captions off. Press I for the scenario card.");
-};
+// Bottom-left text: a small "Hide" under the scenario card and under each caption turns both off
+// for this visit (L brings them back; I still opens a scenario card).
+state.captions = true;
+function setCaptions(on) {
+  state.captions = on;
+  document.body.classList.toggle("nocaptions", !on);
+  if (!on) hideIntro();
+  toast(on ? "Captions on" : "Captions hidden. Press L to bring them back.");
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".hide-text")) return;
+  e.stopPropagation();
+  setCaptions(false);
+}, true);
 // Music on or off, under the volume control. Remembered between visits.
 const musicEl = $("#musicVol");
 const showMusic = () => {
@@ -558,7 +558,7 @@ addEventListener("keydown", (e) => {
   else if (k === "i") { if ($("#intro").classList.contains("hidden")) showIntro(); else hideIntro(); }
   else if (k === "m") $("#sound").click();
   else if (k === "n") $("#musicBtn").click();
-  else if (k === "l") $("#capBtn").click();
+  else if (k === "l") setCaptions(!state.captions);
   else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   else if (k === "escape") { hideDropin(); setPlacing(false); toggleHelp(false); camMenu.classList.add("hidden"); }
   wake();
@@ -619,7 +619,7 @@ canvas.addEventListener("pointerup", (e) => {
 });
 function hideDropin() { $("#dropin").classList.add("hidden"); }
 document.querySelectorAll("#dropin button").forEach((b) => (b.onclick = () => {
-  state.source?.inject(b.dataset.kind, dropSide);
+  state.source?.inject(b.dataset.kind, dropSide, state.t);
   hideDropin();
   toast(`${b.title} added to the ${dropSide ? "far" : "near"} kerb`);
 }));
