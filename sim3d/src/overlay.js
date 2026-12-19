@@ -1,8 +1,8 @@
-// Tracking boxes over people and cars, styled like the camera demo: a box per object, its speed on
-// top, and for people crossing a bar of time needed against time left. Drawn in HTML over the canvas.
+// Tracking marks over people, after the camera demo but quieter: corner brackets on everyone at the
+// crossing, a speed label and a time bar only on people in the road, colour only when it matters
+// (red: won't make it, teal: just got extra time). Cars get no marks. Drawn in HTML over the canvas.
 import * as THREE from "three";
 
-const CAR = { len: 4.35, wid: 1.8, h: 1.45 };
 const v = new THREE.Vector3();
 
 export class Overlay {
@@ -10,14 +10,6 @@ export class Overlay {
     this.layer = layer;
     this.pool = [];
     this.used = 0;
-    this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    this.svg.id = "zone";
-    layer.appendChild(this.svg);
-    this.polys = [0, 1].map(() => {
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-      this.svg.appendChild(p);
-      return p;
-    });
   }
 
   // Projects a box (centre x/z on the ground, half sizes, height) into a viewport; null if not visible.
@@ -71,43 +63,28 @@ export class Overlay {
     if (show) worlds.forEach((w, i) => {
       const W = split ? innerWidth / 2 : innerWidth;
       const vp = { x: i * W, w: W, h: innerHeight };
-      this._zone(i, w, cam, vp);
       for (const f of w.figures.values()) {
         const info = f.info;
         if (!info || info.opacity < 0.2 || info.zone === "done") continue;
         const s = f.scale || 1, p = f.root.position;
         const r = this._rect(cam, vp, p.x, p.z, 0.32 * s, 0.32 * s, (info.kind === "mobility_aid" ? 1.45 : 1.78) * s, p.y);
         if (!r) continue;
-        let cls = "ped", frac = null;
+        let cls, frac = null, label = "";
         if (info.zone === "crosswalk") {
-          cls = info.glow ? "ped ext" : info.red ? "ped red" : "ped ok";
+          cls = info.glow ? "ext" : info.red ? "red" : "ok";
           if (info.need !== null) frac = info.left > 0 ? info.need / info.left : 1;
-        } else if (info.zone.startsWith("waiting")) cls = info.glow ? "ped ext" : "ped wait";
-        const label = info.speed > 0.05 ? `${info.speed.toFixed(1)} m/s` : "";
+          // Labels only where they matter: someone in trouble, someone helped, or a slow walker.
+          const slow = info.speed > 0.05 && info.speed < 0.95;
+          if (info.red || info.glow || slow) label = `${info.speed.toFixed(1)} m/s`;
+          if (info.glow) label += " +time";
+          if (!info.red && !info.glow && !slow) frac = null;
+        } else if (info.zone.startsWith("waiting")) {
+          cls = info.glow ? "ext" : "wait";
+          if (info.glow) label = "+time";
+        } else continue;
         this._set(this._tag(), r, cls, label, frac, info.opacity);
-      }
-      for (const car of w.cars.values()) {
-        const p = car.root.position;
-        if (p.x < -75 || p.x > 45) continue;
-        const r = this._rect(cam, vp, p.x, p.z, CAR.len / 2, CAR.wid / 2, CAR.h);
-        if (!r || r.w < 10) continue;
-        const kmh = car.v * 3.6;
-        this._set(this._tag(), r, "car", kmh < 2 ? "stopped" : `${Math.round(kmh)} km/h`, null, 1);
       }
     });
     for (let k = this.used; k < this.pool.length; k++) this.pool[k].style.display = "none";
-    if (!show || worlds.length < 2) this.polys[1].setAttribute("points", "");
-    if (!show) this.polys[0].setAttribute("points", "");
-  }
-
-  // The crosswalk outline, like the cyan box in the camera demo.
-  _zone(i, w, cam, vp) {
-    const L = w.L, pts = [];
-    for (const [x, z] of [[-2, -L / 2], [2, -L / 2], [2, L / 2], [-2, L / 2]]) {
-      v.set(x, 0.02, z).project(cam);
-      if (v.z > 1 || v.z < -1) { this.polys[i].setAttribute("points", ""); return; }
-      pts.push(`${(vp.x + (v.x + 1) / 2 * vp.w).toFixed(1)},${((1 - v.y) / 2 * vp.h).toFixed(1)}`);
-    }
-    this.polys[i].setAttribute("points", pts.join(" "));
   }
 }

@@ -405,12 +405,13 @@ function showIntro() {
   const [title, what, watch] = scenarioText(metas[0]);
   const box = $("#intro");
   box.querySelector(".kicker").textContent = metas.length > 1 ? "Side by side" : NAMES[metas[0].controller] || metas[0].controller;
+  box.querySelector(".watch").dataset.label = "Watch";
   box.querySelector("h1").textContent = title;
   box.querySelector(".what").textContent = what;
   box.querySelector(".watch").textContent = watch;
   box.querySelector(".watch").classList.toggle("hidden", !watch);
   box.querySelector(".cmp").textContent = metas.length > 1
-    ? `Left: ${NAMES[metas[0].controller] || metas[0].controller}. Right: ${NAMES[metas[1].controller] || metas[1].controller}. Same people, same cars, at the same moment.`
+    ? `Left: ${NAMES[metas[0].controller] || metas[0].controller}. Right: ${NAMES[metas[1].controller] || metas[1].controller}. Same people, same moment.`
     : "";
   box.classList.remove("hidden");
   state.wasPlaying = state.playing;

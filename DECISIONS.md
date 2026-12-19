@@ -144,3 +144,15 @@ Append only. Each entry: date, who, decision, reason.
   down the estimated seconds left. If Python can't start, it offers the recorded runs instead.
 - **No SinD data online:** the web build copies only simulated replay logs.
 
+## 2026-12-19 · Aymen (quieter on-screen graphics)
+
+- **Too much to read.** The first pass had a full panel per view, stacked captions, a legend and boxes
+  on every car. Following broadcast scorebug and game HUD practice (show only what matters now, group
+  it in one corner, keep captions on screen 3 to 6 seconds), it is now a scorebug, one lower third at a
+  time, and a title card.
+- **Less of the generated look:** no frosted-glass panels, glows or chip rows; flat dark plates, square
+  corners, one accent colour (teal) that only ever means "extra time", red that only means "won't make
+  it".
+- **Marks follow relevance** (as Waymo's rider screen emphasises pedestrians over scenery): brackets on
+  people at the crossing, labels only on people in trouble, helped, or slow; none on cars.
+
