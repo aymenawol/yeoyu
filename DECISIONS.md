@@ -222,3 +222,19 @@ Append only. Each entry: date, who, decision, reason.
   from that path: get a copy from Andre. Co-author emails use GitHub noreply addresses.
 - **Fresh public repo.** The original private repo is kept as `aymenawol/yeoyu-archive` with its pull
   requests; this public one starts from the cleaned history.
+
+## 2026-12-19 · Aymen (wait cap to the tick; sound and captions)
+
+- **Wait cap fixed to the tick.** The controller asked for the walk once the longest wait reached
+  ped_max_wait_s minus yellow and all-red, but it only checks every tick and waits start between
+  ticks, so WALK could show up to one tick (0.1 s) after the cap (a property test found 90.03 s against
+  90). It now decides one tick early. `tests/controller/test_max_wait.py` forces the cap to be what
+  serves people and checks it is never late.
+- **No car sounds.** Passing cars and engines pulling away are removed; the rumble, tyre wash, air,
+  distant horns and signal tones stay.
+- **Music volume slider** next to the music button (opens on hover), 60% by default, about 2.5 times
+  louder than before; remembered between visits.
+- **Captions button** (key L) in the top-right stack hides the bottom-left text: the short captions, and
+  scenario cards no longer open by themselves (I still shows one).
+- **Street is the default camera.**
+

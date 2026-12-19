@@ -215,7 +215,8 @@ function buildWorlds(metas) {
   state.stories = metas.map((m) => new StoryPanel($("#stories"), m));
   setAspect();
   const key = `${metas[0].scenario}|${metas.map((m) => m.controller).join(",")}`;
-  if (key !== state.introKey) { state.introKey = key; showIntro(); }
+  // With captions off, scenario cards don't open by themselves (I still shows one).
+  if (key !== state.introKey) { state.introKey = key; if (state.captions) showIntro(); }
 }
 
 async function start() {
@@ -347,7 +348,6 @@ function handleEvents(s, dtReal) {
     }
     if (!audible) continue;
     if (e.type === "step") { const p = spatial(e.x, e.z); sound.step(p.pan, p.gain, e.kind); }
-    if (e.type === "engine") { const c = e.car.root.position; const p = spatial(c.x + 2, c.z); sound.engine(p.pan, p.gain); }
     if (e.type === "extension" && !rang) { sound.bell(); rang = true; }
   }
   // Countdown tick each second of clearance; a quiet locator tone while waiting.
@@ -411,10 +411,38 @@ const showVol = () => {
   $("#sound").title = sound.enabled ? "Mute (M)" : "Unmute (M)";
 };
 showVol();
+// Bottom-left text on or off: the short captions and the scenario card. Remembered between visits.
+state.captions = localStorage.getItem("yeoyu.captions") !== "0";
+const showCaps = () => {
+  document.body.classList.toggle("nocaptions", !state.captions);
+  $("#capBtn").classList.toggle("off", !state.captions);
+  $("#capBtn").title = state.captions ? "Hide captions (L)" : "Show captions (L)";
+};
+showCaps();
+$("#capBtn").onclick = () => {
+  state.captions = !state.captions;
+  localStorage.setItem("yeoyu.captions", state.captions ? "1" : "0");
+  if (!state.captions) hideIntro();
+  showCaps();
+  toast(state.captions ? "Captions on" : "Captions off. Press I for the scenario card.");
+};
 // Music on or off, under the volume control. Remembered between visits.
-const showMusic = () => { $("#musicBtn").classList.toggle("off", !sound.musicOn); $("#musicBtn").title = sound.musicOn ? "Music off (N)" : "Music on (N)"; };
+const musicEl = $("#musicVol");
+const showMusic = () => {
+  $("#musicBtn").classList.toggle("off", !sound.musicOn);
+  $("#musicBtn").title = sound.musicOn ? "Music off (N)" : "Music on (N)";
+  musicEl.value = sound.musicOn ? sound.musicVolume : 0;
+};
+musicEl.oninput = () => {
+  sound.start();
+  const v = +musicEl.value;
+  sound.setMusicVolume(v);
+  if (v > 0 && !sound.musicOn) sound.setMusic(true);
+  if (v === 0 && sound.musicOn) sound.setMusic(false);
+  showMusic();
+};
 showMusic();
-$("#musicBtn").onclick = () => { sound.start(); sound.setMusic(!sound.musicOn); showMusic(); };
+$("#musicBtn").onclick = () => { sound.start(); if (!sound.musicOn && sound.musicVolume === 0) sound.setMusicVolume(0.6); sound.setMusic(!sound.musicOn); showMusic(); };
 $("#sound").onclick = () => {
   sound.start();
   if (!sound.enabled || sound.volume === 0) { sound.setEnabled(true); if (sound.volume === 0) sound.setVolume(0.25); }
@@ -511,7 +539,7 @@ function toast(msg, ms = 2200) {
 
 addEventListener("keydown", (e) => {
   if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" && e.target.type !== "range") return;
-  if (e.target.id === "volume") return;
+  if (e.target.id === "volume" || e.target.id === "musicVol") return;
   sound.start();
   const k = e.key.toLowerCase();
   if (!$("#results").classList.contains("hidden")) { if (k === "escape") closeResults(false); return; }
@@ -530,6 +558,7 @@ addEventListener("keydown", (e) => {
   else if (k === "i") { if ($("#intro").classList.contains("hidden")) showIntro(); else hideIntro(); }
   else if (k === "m") $("#sound").click();
   else if (k === "n") $("#musicBtn").click();
+  else if (k === "l") $("#capBtn").click();
   else if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); }
   else if (k === "escape") { hideDropin(); setPlacing(false); toggleHelp(false); camMenu.classList.add("hidden"); }
   wake();
@@ -693,7 +722,7 @@ function fillLogs() {
 // ------------------------------------------------------------------ boot
 async function boot() {
   resize();
-  setCam("orbit");
+  setCam("street");
   setPlaying(true);
   wake();
   try {

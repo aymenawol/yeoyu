@@ -117,7 +117,8 @@ simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX
 | T | Hide or show the boxes and text panels |
 | I | Show or hide the scenario card |
 | M | Mute / unmute (volume slider top right) |
-| N | Soft background music on / off (on by default; the note button top right) |
+| N | Soft background music on / off (on by default; the note button top right, with its own volume slider on hover) |
+| L | Captions on / off: the short captions and scenario cards in the bottom left |
 | F | Full screen |
 
 ### Web version (runs in any browser, no server)
