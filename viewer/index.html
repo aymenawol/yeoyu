@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buldak Safe Crossing · replay viewer</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #dedbd4;
+    --accent: #c2410c; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .meta { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; padding: 14px 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  #stage { padding: 0; overflow: hidden; align-self: start; }
+  .wrap { position: relative; display: none; }
+  .loaded .wrap { display: block; }
+  canvas { display: block; width: 100%; height: auto; }
+  #caption { position: absolute; left: 14px; right: 14px; bottom: 12px; padding: 10px 14px; border-radius: 8px;
+             background: rgba(29,29,31,.88); color: #fff; font-size: 15px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  #caption.show { opacity: 1; }
+  #caption b { color: #fdba74; text-transform: uppercase; font-size: 12px; letter-spacing: .05em; margin-right: 8px; }
+  .controls { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .controls input[type=range] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+  button, select { font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+  #play { min-width: 76px; font-weight: 600; }
+  #clock { font-variant-numeric: tabular-nums; min-width: 110px; text-align: right; color: var(--muted); }
+  .file { display: inline-flex; align-items: center; gap: 8px; }
+  .file input { display: none; }
+  .file label { padding: 5px 12px; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 3px 0; } td:last-child { text-align: right; font-weight: 600; }
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 13px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  #events { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; font-size: 13px; }
+  #events li { padding: 5px 6px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+  #events li.past { color: var(--ink); }
+  #events li.now { background: #fff1e6; }
+  #events li .k { font-weight: 650; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; margin-right: 6px; }
+  #errors { display: none; margin: 14px 18px 0; border-color: var(--bad); background: #fef2f2; }
+  #errors h2 { color: var(--bad); }
+  #errors ul { margin: 6px 0 0; padding-left: 18px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  #empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .side { display: flex; flex-direction: column; gap: 14px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .dragging #stage { outline: 3px dashed var(--accent); outline-offset: -6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Buldak Safe Crossing · replay</h1>
+  <span class="meta" id="meta">No log loaded</span>
+  <span style="flex:1"></span>
+  <span class="file"><input type="file" id="file" accept=".json,application/json"><label for="file">Open log…</label></span>
+</header>
+
+<section class="card" id="errors" role="alert">
+  <h2>This log cannot be played</h2>
+  <div id="errorSummary"></div>
+  <ul id="errorList"></ul>
+</section>
+
+<main>
+  <div class="card" id="stage">
+    <div class="wrap">
+      <canvas id="cv" width="1200" height="640" aria-label="Top-down crosswalk replay"></canvas>
+      <div id="caption"></div>
+    </div>
+    <div id="empty">Open an event log (JSON) with the button above, or drop the file here.<br>
+      Try <code>fixtures/sample_log.json</code> or a file from <code>results/logs/</code>.</div>
+    <div class="controls">
+      <button id="play" disabled>Play</button>
+      <button id="restart" disabled title="Back to start">⏮</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" step="1" disabled aria-label="Time">
+      <span id="clock">0.0 / 0.0 s</span>
+      <select id="speed" disabled aria-label="Playback speed">
+        <option value="0.5">0.5×</option><option value="1" selected>1×</option>
+        <option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h2>Running summary</h2>
+      <table id="running"></table>
+      <div class="note" id="runNote"></div>
+    </div>
+    <div class="card">
+      <h2>Events</h2>
+      <ul id="events"></ul>
+    </div>
+    <div class="card">
+      <h2>Pedestrians</h2>
+      <div class="legend" id="legend"></div>
+      <div class="note">Ring = moving slower than the profile's design speed.</div>
+    </div>
+  </div>
+</main>
+
+<script type="application/json" id="schema">{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"event_log.schema.json","title":"Buldak Safe Crossing event log","description":"Shared contract (docs/contract.md). Bump meta.schema_version on any change.","type":"object","required":["meta","ticks","events","summary"],"additionalProperties":false,"properties":{"meta":{"type":"object","required":["schema_version","source","scenario","controller","profile","seed","crossing_length_m","dt"],"additionalProperties":false,"properties":{"schema_version":{"const":1},"source":{"enum":["sim","shadow"]},"scenario":{"type":"string","minLength":1},"controller":{"type":"string","minLength":1},"profile":{"enum":["US","KR","KR_PROTECTED"]},"seed":{"type":"integer","minimum":0},"crossing_length_m":{"type":"number","exclusiveMinimum":0},"dt":{"type":"number","exclusiveMinimum":0}}},"ticks":{"type":"array","items":{"$ref":"#/$defs/tick"}},"events":{"type":"array","items":{"$ref":"#/$defs/event"}},"summary":{"type":"object","required":["peds","stranded","ped_wait_mean_s","veh_delay_mean_s","returned_green_s"],"additionalProperties":false,"properties":{"peds":{"type":"integer","minimum":0},"stranded":{"type":"integer","minimum":0},"ped_wait_mean_s":{"type":"number","minimum":0},"veh_delay_mean_s":{"type":"number","minimum":0},"returned_green_s":{"type":"number","minimum":0}}}},"$defs":{"tick":{"type":"object","required":["t","phase","time_left_s","veh_queue","peds","vehicles"],"additionalProperties":false,"properties":{"t":{"type":"number","minimum":0},"phase":{"enum":["VEH_GREEN","VEH_YELLOW","ALL_RED","WALK","CLEARANCE","BUFFER"]},"time_left_s":{"type":"number","minimum":0},"veh_queue":{"type":"integer","minimum":0},"peds":{"type":"array","items":{"$ref":"#/$defs/ped"}},"vehicles":{"type":"array","items":{"$ref":"#/$defs/vehicle"}}}},"ped":{"type":"object","required":["id","zone","pos_m","lat_m","speed_mps","kind"],"additionalProperties":false,"properties":{"id":{"type":"integer"},"zone":{"enum":["waiting_near","waiting_far","approach","crosswalk","done"]},"pos_m":{"type":"number","minimum":0},"lat_m":{"type":"number"},"speed_mps":{"type":"number","minimum":0},"kind":{"enum":["adult","older","mobility_aid","child","group","distracted","unknown"]}}},"vehicle":{"type":"object","required":["id","lane","pos_m","speed_mps"],"additionalProperties":false,"properties":{"id":{"type":"integer"},"lane":{"type":"integer","minimum":0},"pos_m":{"type":"number","description":"Distance to the stop line, negative before it"},"speed_mps":{"type":"number","minimum":0}}},"event":{"type":"object","required":["t","kind","reason"],"additionalProperties":false,"properties":{"t":{"type":"number","minimum":0},"kind":{"enum":["extension","cap_reached","early_return","phase_skipped","group_served","stranded","fallback","preemption"]},"value_s":{"type":"number"},"reason":{"type":"string"}}}}}</script>
+
+<script id="validator">
+// Minimal JSON Schema checker for the keywords schemas/event_log.schema.json uses.
+// Returns a list of "path: message" strings; empty means valid.
+function validateSchema(schema, data, maxErrors) {
+  maxErrors = maxErrors || 20;
+  const errors = [];
+  const typeOf = v => v === null ? "null" : Array.isArray(v) ? "array" :
+    (typeof v === "number" && Number.isInteger(v)) ? "integer" : typeof v;
+  const resolve = s => {
+    if (!s.$ref) return s;
+    const parts = s.$ref.replace(/^#\//, "").split("/");
+    return parts.reduce((o, k) => o[k], schema);
+  };
+  function check(s, v, path) {
+    if (errors.length >= maxErrors) return;
+    s = resolve(s);
+    const t = typeOf(v);
+    if (s.type) {
+      const ok = s.type === t || (s.type === "number" && t === "integer");
+      if (!ok) { errors.push(`${path}: expected ${s.type}, got ${t}`); return; }
+    }
+    if ("const" in s && v !== s.const) errors.push(`${path}: must be ${JSON.stringify(s.const)}, got ${JSON.stringify(v)}`);
+    if (s.enum && !s.enum.includes(v)) errors.push(`${path}: ${JSON.stringify(v)} is not one of ${s.enum.join(", ")}`);
+    if (typeof v === "number") {
+      if ("minimum" in s && v < s.minimum) errors.push(`${path}: ${v} is below the minimum ${s.minimum}`);
+      if ("exclusiveMinimum" in s && v <= s.exclusiveMinimum) errors.push(`${path}: ${v} must be above ${s.exclusiveMinimum}`);
+    }
+    if (typeof v === "string" && "minLength" in s && v.length < s.minLength) errors.push(`${path}: string is too short`);
+    if (t === "object") {
+      for (const k of s.required || []) if (!(k in v)) errors.push(`${path}: missing required field "${k}"`);
+      const props = s.properties || {};
+      for (const k of Object.keys(v)) {
+        if (k in props) check(props[k], v[k], `${path}.${k}`);
+        else if (s.additionalProperties === false) errors.push(`${path}: unexpected field "${k}"`);
+      }
+    }
+    if (t === "array" && s.items) v.forEach((item, i) => check(s.items, item, `${path}[${i}]`));
+  }
+  check(schema, data, "log");
+  return errors.slice(0, maxErrors);
+}
+if (typeof module !== "undefined") module.exports = { validateSchema };
+</script>
+
+<script>
+"use strict";
+const SCHEMA = JSON.parse(document.getElementById("schema").textContent);
+const KIND_COLOURS = {
+  adult: "#2563eb", older: "#c2410c", mobility_aid: "#7c3aed", child: "#db2777",
+  group: "#0d9488", distracted: "#ca8a04", unknown: "#6b7280",
+};
+const KIND_LABELS = {
+  adult: "Adult", older: "Older adult", mobility_aid: "Mobility aid", child: "Child",
+  group: "Group", distracted: "Distracted", unknown: "Unknown",
+};
+// Design speeds from config/profiles.yaml, used only to draw the slow-walker ring.
+const DESIGN_SPEED = { US: 1.07, KR: 1.0, KR_PROTECTED: 0.7 };
+const EVENT_LABELS = {
+  extension: "Extension", cap_reached: "Cap reached", early_return: "Early return",
+  phase_skipped: "Phase skipped", group_served: "Group served", stranded: "Stranded",
+  fallback: "Fallback", preemption: "Preemption",
+};
+const CAPTION_S = 4;
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+let log = null, times = [], origin = [], tNow = 0, playing = false, lastFrame = 0, tEnd = 0, tStart = 0;
+
+$("legend").innerHTML = Object.keys(KIND_COLOURS).map(k =>
+  `<span><span class="dot" style="background:${KIND_COLOURS[k]}"></span>${KIND_LABELS[k]}</span>`).join("");
+
+// ---------- loading ----------
+function showErrors(summary, list) {
+  $("errors").style.display = "block";
+  $("errorSummary").textContent = summary;
+  $("errorList").innerHTML = list.map(e => `<li>${escapeHtml(e)}</li>`).join("");
+}
+function hideErrors() { $("errors").style.display = "none"; }
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function loadText(text, name) {
+  let data;
+  try { data = JSON.parse(text); }
+  catch (e) { showErrors(`${name} is not valid JSON.`, [e.message]); return; }
+  const errors = validateSchema(SCHEMA, data, 20);
+  if (!errors.length && !data.ticks.length) errors.push("log.ticks: the log has no ticks to play");
+  for (let i = 1; i < (data.ticks || []).length && !errors.length; i++)
+    if (data.ticks[i].t < data.ticks[i - 1].t) errors.push(`log.ticks[${i}].t: ticks must be in time order (${data.ticks[i].t} after ${data.ticks[i - 1].t})`);
+  if (errors.length) {
+    showErrors(`${name} does not match schemas/event_log.schema.json (schema_version 1). First problems found:`, errors);
+    return;
+  }
+  hideErrors();
+  start(data, name);
+}
+
+function start(data, name) {
+  log = data;
+  times = log.ticks.map(t => t.t);
+  tStart = times[0]; tEnd = times[times.length - 1];
+  // Which side each pedestrian started from, so far-side walkers are drawn top-down.
+  const side = new Map();
+  origin = log.ticks.map(tick => {
+    for (const p of tick.peds) {
+      if (p.zone === "waiting_far") side.set(p.id, "far");
+      else if (p.zone === "waiting_near" && side.get(p.id) !== "far") side.set(p.id, "near");
+    }
+    return new Map(side);
+  });
+  log.events.sort((a, b) => a.t - b.t);
+  const m = log.meta;
+  $("meta").textContent = `${name} · ${m.source} · scenario ${m.scenario} · ${m.controller} · ${m.profile} · seed ${m.seed} · ${m.crossing_length_m} m`;
+  $("empty").style.display = "none";
+  document.body.classList.add("loaded");
+  for (const id of ["play", "restart", "scrub", "speed"]) $(id).disabled = false;
+  $("events").innerHTML = log.events.map((e, i) =>
+    `<li data-i="${i}"><span class="k">${EVENT_LABELS[e.kind]}</span>${e.t.toFixed(1)} s${"value_s" in e ? ` · ${fmtSigned(e.value_s)} s` : ""}<br>${escapeHtml(e.reason)}</li>`).join("")
+    || `<li>No events in this log.</li>`;
+  setTime(tStart); pause();
+}
+const fmtSigned = v => (v > 0 ? "+" : "") + v.toFixed(1);
+
+$("file").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(text => loadText(text, f.name));
+  e.target.value = "";
+});
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dragging"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+document.addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("dragging");
+  const f = e.dataTransfer.files[0]; if (f) f.text().then(text => loadText(text, f.name));
+});
+
+// ---------- playback ----------
+function tickIndex(t) {
+  let lo = 0, hi = times.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (times[mid] <= t + 1e-9) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+function setTime(t) {
+  tNow = Math.min(Math.max(t, tStart), tEnd);
+  $("scrub").value = tEnd > tStart ? Math.round(1000 * (tNow - tStart) / (tEnd - tStart)) : 0;
+  render();
+}
+function play() { if (tNow >= tEnd) setTime(tStart); playing = true; $("play").textContent = "Pause"; lastFrame = performance.now(); requestAnimationFrame(loop); }
+function pause() { playing = false; $("play").textContent = "Play"; }
+function loop(now) {
+  if (!playing) return;
+  setTime(tNow + (now - lastFrame) / 1000 * parseFloat($("speed").value));
+  lastFrame = now;
+  if (tNow >= tEnd) { pause(); return; }
+  requestAnimationFrame(loop);
+}
+$("play").onclick = () => playing ? pause() : play();
+$("restart").onclick = () => setTime(tStart);
+$("scrub").oninput = e => setTime(tStart + (tEnd - tStart) * e.target.value / 1000);
+$("events").onclick = e => {
+  const li = e.target.closest("li[data-i]"); if (!li) return;
+  setTime(log.events[+li.dataset.i].t);
+};
+document.addEventListener("keydown", e => {
+  if (!log || e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); playing ? pause() : play(); }
+  if (e.code === "ArrowRight") setTime(tNow + 1);
+  if (e.code === "ArrowLeft") setTime(tNow - 1);
+});
+
+// ---------- drawing ----------
+const W = cv.width, H = cv.height;
+function layout() {
+  const L = log.meta.crossing_length_m;
+  const roadTop = 150, roadBot = H - 150;
+  const ppm = (roadBot - roadTop) / L;           // pixels per metre across the road
+  const cwX = W * 0.56, cwW = Math.max(3.5 * ppm, 70);  // crosswalk centre and width
+  const stopX = cwX - cwW / 2 - 14;
+  const lanes = Math.max(2, 1 + Math.max(0, ...log.ticks.flatMap(t => t.vehicles.map(v => v.lane))));
+  return { L, roadTop, roadBot, ppm, cwX, cwW, stopX, lanes, mpp: Math.min(ppm, 12) };
+}
+
+function render() {
+  if (!log) return;
+  const i = tickIndex(tNow), tick = log.ticks[i], g = layout();
+  ctx.clearRect(0, 0, W, H);
+  drawScene(g);
+  drawVehicles(g, tick);
+  drawPeds(g, tick, origin[i]);
+  drawSignals(g, tick);
+  updateSide(tick);
+  $("clock").textContent = `${tNow.toFixed(1)} / ${tEnd.toFixed(1)} s`;
+}
+
+function drawScene(g) {
+  ctx.fillStyle = "#d9d4c7"; ctx.fillRect(0, 0, W, H);                 // sidewalks
+  ctx.fillStyle = "#3f4147"; ctx.fillRect(0, g.roadTop, W, g.roadBot - g.roadTop);
+  ctx.fillStyle = "#9c968a"; ctx.fillRect(0, g.roadTop - 4, W, 4); ctx.fillRect(0, g.roadBot, W, 4);
+  // lane lines
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.setLineDash([22, 18]); ctx.lineWidth = 2;
+  for (let k = 1; k < g.lanes; k++) {
+    const y = g.roadTop + (g.roadBot - g.roadTop) * k / g.lanes;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(g.stopX - 4, y); ctx.moveTo(g.cwX + g.cwW / 2 + 8, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // zebra
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  for (let y = g.roadTop + 6; y < g.roadBot - 6; y += 22) ctx.fillRect(g.cwX - g.cwW / 2, y, g.cwW, 12);
+  // stop line
+  ctx.fillRect(g.stopX - 5, g.roadTop, 5, g.roadBot - g.roadTop);
+  // waiting zones
+  ctx.strokeStyle = "rgba(29,29,31,.35)"; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+  ctx.strokeRect(g.cwX - g.cwW / 2 - 10, g.roadBot + 10, g.cwW + 20, 70);
+  ctx.strokeRect(g.cwX - g.cwW / 2 - 10, g.roadTop - 80, g.cwW + 20, 70);
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#5f5a50"; ctx.font = "12px system-ui"; ctx.textAlign = "left";
+  ctx.fillText("Near side waiting zone", g.cwX + g.cwW / 2 + 16, g.roadBot + 30);
+  ctx.fillText("Far side waiting zone", g.cwX + g.cwW / 2 + 16, g.roadTop - 50);
+  ctx.fillText(`${g.L} m crossing`, g.cwX + g.cwW / 2 + 16, (g.roadTop + g.roadBot) / 2);
+  ctx.fillText("traffic →", 16, g.roadTop + 18);
+}
+
+function drawVehicles(g, tick) {
+  const laneH = (g.roadBot - g.roadTop) / g.lanes;
+  for (const v of tick.vehicles) {
+    const x = g.stopX + v.pos_m * g.mpp, y = g.roadTop + laneH * (v.lane + 0.5);
+    const len = 4.5 * g.mpp, wid = Math.min(1.9 * g.mpp, laneH * 0.7);
+    if (x < -len || x - len > W) continue;
+    ctx.fillStyle = v.speed_mps < 0.5 ? "#e5e7eb" : "#f8fafc";
+    roundRect(x - len, y - wid / 2, len, wid, 5); ctx.fill();
+    ctx.fillStyle = "#93c5fd"; ctx.fillRect(x - len * 0.32, y - wid / 2 + 3, len * 0.14, wid - 6);
+  }
+}
+
+function pedXY(g, p, side) {
+  const far = side === "far";
+  const off = p.lat_m * g.ppm * 0.6;
+  const x0 = g.cwX - g.cwW / 3 + Math.min(off, g.cwW * 0.66);
+  const nearY = g.roadBot + 2, farY = g.roadTop - 2;
+  switch (p.zone) {
+    case "waiting_near": return [x0, g.roadBot + 30 + (p.id % 3) * 14];
+    case "waiting_far":  return [x0, g.roadTop - 30 - (p.id % 3) * 14];
+    case "approach": {
+      const x = g.cwX - g.cwW / 2 - 40 - ((p.id * 37) % 90);
+      return [x, far ? g.roadTop - 40 : g.roadBot + 40];
+    }
+    case "crosswalk": {
+      const d = Math.min(p.pos_m, g.L) * g.ppm;
+      return [x0, far ? farY + d : nearY - d];
+    }
+    case "done": return [x0 + 40, far ? g.roadBot + 60 : g.roadTop - 60];
+  }
+  return [x0, nearY];
+}
+
+function drawPeds(g, tick, sides) {
+  const vDesign = DESIGN_SPEED[log.meta.profile];
+  for (const p of tick.peds) {
+    const [x, y] = pedXY(g, p, sides.get(p.id));
+    ctx.globalAlpha = p.zone === "done" ? 0.35 : 1;
+    const r = p.kind === "group" ? 11 : 8;
+    ctx.fillStyle = KIND_COLOURS[p.kind];
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    if (p.zone === "crosswalk" && p.speed_mps < vDesign) {
+      ctx.strokeStyle = "#b91c1c"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x, y, r + 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (p.zone === "crosswalk") {
+      const txt = `${p.speed_mps.toFixed(2)} m/s`;
+      ctx.font = "600 12px system-ui"; ctx.textAlign = "left";
+      const tw = ctx.measureText(txt).width;
+      ctx.fillStyle = "rgba(24,24,27,.85)"; roundRect(x + r + 6, y - 9, tw + 10, 18, 4); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(txt, x + r + 11, y + 4);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawSignals(g, tick) {
+  // Pedestrian head
+  const px = 24, py = 20, ph = tick.phase;
+  panel(px, py, 230, 110);
+  let colour = "#dc2626", label = "DON'T WALK";
+  if (ph === "WALK") { colour = "#16a34a"; label = "WALK"; }
+  if (ph === "CLEARANCE") { colour = (Math.floor(tNow * 2) % 2) ? "#dc2626" : "#7f1d1d"; label = "CLEARANCE"; }
+  ctx.fillStyle = colour; ctx.beginPath(); ctx.arc(px + 40, py + 55, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "700 13px system-ui"; ctx.textAlign = "left";
+  ctx.fillText(label, px + 80, py + 40);
+  ctx.font = "700 34px system-ui";
+  ctx.fillText(ph === "WALK" || ph === "CLEARANCE" ? Math.ceil(tick.time_left_s - 1e-9).toString() : "–", px + 80, py + 80);
+  ctx.font = "11px system-ui"; ctx.fillStyle = "#a1a1aa"; ctx.fillText("pedestrian signal", px + 80, py + 98);
+  // Vehicle head
+  const vx = W - 230, vy = 20;
+  panel(vx, vy, 206, 110);
+  const vehColour = { VEH_GREEN: "#16a34a", VEH_YELLOW: "#eab308" }[ph] || "#dc2626";
+  ["#dc2626", "#eab308", "#16a34a"].forEach((c, k) => {
+    ctx.fillStyle = c === vehColour ? c : "#3f3f46";
+    ctx.beginPath(); ctx.arc(vx + 34, vy + 22 + k * 33, 13, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = "#fff"; ctx.font = "700 13px system-ui"; ctx.fillText({ VEH_GREEN: "GREEN", VEH_YELLOW: "YELLOW", ALL_RED: "ALL RED" }[ph] || "RED", vx + 64, vy + 40);
+  ctx.font = "700 26px system-ui"; ctx.fillText(`${tick.time_left_s.toFixed(1)} s`, vx + 64, vy + 74);
+  ctx.font = "11px system-ui"; ctx.fillStyle = "#a1a1aa"; ctx.fillText(`queue ${tick.veh_queue} vehicles`, vx + 64, vy + 96);
+}
+function panel(x, y, w, h) { ctx.fillStyle = "rgba(24,24,27,.92)"; roundRect(x, y, w, h, 10); ctx.fill(); }
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+// ---------- side panel ----------
+function updateSide(tick) {
+  const past = log.events.filter(e => e.t <= tNow + 1e-9);
+  const sum = kind => past.filter(e => e.kind === kind).reduce((s, e) => s + (e.value_s || 0), 0);
+  const count = kind => past.filter(e => e.kind === kind).length;
+  const inCw = tick.peds.filter(p => p.zone === "crosswalk").length;
+  const waiting = tick.peds.filter(p => p.zone.startsWith("waiting")).length;
+  const rows = [
+    ["Waiting now", waiting],
+    ["In the crosswalk now", inCw],
+    ["Extensions so far", `${count("extension")} (${sum("extension").toFixed(1)} s)`],
+    ["Green returned so far", `${sum("early_return").toFixed(1)} s`],
+    ["Phases skipped", count("phase_skipped")],
+    ["Stranded so far", count("stranded")],
+    ["Fallbacks", count("fallback")],
+  ];
+  const s = log.summary;
+  const final = [
+    ["Whole log: pedestrians", s.peds], ["Whole log: stranded", s.stranded],
+    ["Mean pedestrian wait", `${s.ped_wait_mean_s.toFixed(1)} s`],
+    ["Mean vehicle delay", `${s.veh_delay_mean_s.toFixed(1)} s`],
+    ["Green returned", `${s.returned_green_s.toFixed(1)} s`],
+  ];
+  $("running").innerHTML = rows.concat(final).map(([k, v], n) =>
+    `<tr${n === rows.length ? ' style="border-top:1px solid var(--line)"' : ""}><td>${k}</td><td>${v}</td></tr>`).join("");
+  $("runNote").textContent = log.meta.source === "shadow"
+    ? "Shadow mode: what this controller would have done on a recorded crossing. Counterfactual."
+    : "Simulated run.";
+  // events list + caption
+  const lis = $("events").querySelectorAll("li[data-i]");
+  let current = null;
+  lis.forEach(li => {
+    const e = log.events[+li.dataset.i];
+    const isPast = e.t <= tNow + 1e-9, isNow = isPast && tNow - e.t < CAPTION_S;
+    li.classList.toggle("past", isPast); li.classList.toggle("now", isNow);
+    if (isNow) current = e;
+  });
+  const cap = $("caption");
+  if (current) {
+    cap.innerHTML = `<b>${EVENT_LABELS[current.kind]}${"value_s" in current ? ` ${fmtSigned(current.value_s)} s` : ""}</b>${escapeHtml(current.reason)}`;
+    cap.classList.add("show");
+  } else cap.classList.remove("show");
+}
+</script>
+</body>
+</html>

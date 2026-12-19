@@ -1,0 +1,60 @@
+# Camera demo clip. Owner: Andre. Demo only: no statistics come from this clip.
+clip:
+  id: pexels_30935166
+  file: data/raw/video/pexels_30935166_crosswalk_1440.mp4
+  source: https://www.pexels.com/video/30935166/
+  download: https://videos.pexels.com/video-files/30935166/13227660_2560_1440_24fps.mp4
+  # Creator name not yet checked (the Pexels page shows a bot check to scripts).
+  # Add it here by hand before the clip is shown in public.
+  credit: "Video: Pexels 30935166"
+  licence: Pexels licence (free to use and modify, no attribution required)
+  fps: 23.976
+  size_px: [2560, 1440]
+  notes: >-
+    Top-down drone shot of a wide zebra crossing, 17.5 s. The drone pans east
+    by about 100 px/s, so every frame is registered to the reference frame
+    before the homography is applied (crosswalk.vision.stabilize).
+
+reference_frame: 192          # whole crosswalk in view (t = 8.0 s)
+
+crosswalk:
+  # Outer corners of the painted stripes in the reference frame, in pixels, in the
+  # order near-left, near-right, far-right, far-left. "Near" is the west end; facing
+  # east from it, left is north (top of the image).
+  corners_px: [[536, 334], [509, 1132], [2099, 1133], [2080, 342]]
+  # Ground size from the stripe pattern: 34 stripes at 46.8 px pitch (measured along
+  # y = 700 px), taken as China's GB 5768.3 zebra of 0.40 m stripe + 0.60 m gap,
+  # so 1.0 m pitch. Length = 33 pitches + one 0.43 m stripe. Width = stripe length
+  # (798 px) / 46.8 px per m. ASSUMED scale. Cross-check: the parked sedan at bottom left
+  # is 238 px long, which gives 48.6 px/m if it is 4.9 m long (4% off).
+  length_m: 33.4
+  width_m: 17.0
+
+signal:
+  # The clip has no signal data. This timeline is ILLUSTRATIVE, and every frame of the
+  # annotated video says so: the KR base time for a 33.4 m crossing
+  # (walk_min_s 7 + 33.4 m / 1.0 m/s = 40.4 s, config/profiles.yaml) is assumed to end
+  # when the clip ends (t = 17.5 s).
+  illustrative: true
+  timeline:
+    - {start_s: -22.9, phase: WALK}
+    - {start_s: -15.9, phase: CLEARANCE}
+    - {start_s: 17.5, phase: VEH_YELLOW}
+
+model:
+  weights: data/raw/models/yolo26s.pt   # downloaded by Ultralytics on first use
+  imgsz: 1920
+  conf: 0.2
+  tracker: bytetrack.yaml
+  device: cpu
+
+smoothing:                    # plan, Vision pipeline step 4
+  median_s: 0.5
+  speed_window_s: 1.0
+  min_track_s: 2.0
+  speed_floor_mps: 0.3        # same floor as the controller's extension rule
+  max_walk_mps: 3.0           # faster "people" are riders (YOLO boxes cyclists as person): not judged
+
+render:
+  out_width_px: 1920
+  max_frames: null            # set for a quick test run

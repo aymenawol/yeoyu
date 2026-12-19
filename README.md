@@ -54,4 +54,17 @@ Data, video and generated results are not committed.
 
 ## Commands
 
-Added as each phase lands.
+Added as each phase lands. Setup: `uv venv -p 3.11 .venv`, then `uv pip install -e ".[dev]"`
+(add `,vision` for the camera demo).
+
+### Data, shadow mode, report, viewer, camera demo (Andre)
+
+| Command | Writes |
+|---|---|
+| `python -m crosswalk.data.sind download` | SinD v1.0 public sample (Tianjin 8_2_1) into `data/raw/sind/` |
+| `python -m crosswalk.data.sind load --recording 8_2_1` | `data/tracks/sind_8_2_1_*`, `results/observations_sind.csv`, `results/speeds_sind_8_2_1.png` |
+| `python -m crosswalk.shadow --recording 8_2_1 --controller stub` | `results/logs/shadow_8_2_1_<crosswalk>_stub_KR.json`, `results/shadow_summary.csv` |
+| `python -m crosswalk.report --results <results.csv>` | `results/headline.png`, `scenario_*.png`, `profiles.png`, `sensitivity_*.png`, `summary.csv` |
+| `python -m crosswalk.vision.demo` | `demo/annotated_pexels_30935166.mp4`, `results/vision_fps.csv` (clip download link in `config/sites/pexels_30935166.yaml`) |
+
+Replay viewer: open `viewer/index.html` in a browser and load any event log (works offline).
