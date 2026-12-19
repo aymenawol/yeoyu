@@ -62,12 +62,15 @@
       <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option>
     </select>
     <input type="range" id="scrub" min="0" max="1" step="0.01" value="0">
-    <button id="sound" class="icon" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke-width="1.6"/></svg></button>
     <button id="hint" class="icon" title="Keys">?</button>
   </div>
   <div id="keys" class="hidden">Space play · ←/→ 5 s · 1–5 cameras · C compare · click a kerb to drop someone in · D debug · T text and boxes · I scenario intro · H hide controls · M sound · F fullscreen</div>
 </div>
 
+<div id="vol">
+  <input type="range" id="volume" min="0" max="1" step="0.01" aria-label="Volume" title="Volume">
+  <button id="sound" class="icon" title="Mute (M)" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke-width="1.6"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke-width="1.6"/></svg></button>
+</div>
 <div id="debug" class="hidden"></div>
 <div id="toast"></div>
 

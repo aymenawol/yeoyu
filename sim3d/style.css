@@ -32,8 +32,6 @@ select option { background: #1a1d24; }
 .sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
 button.icon { width: 32px; padding: 0; display: grid; place-items: center; }
 button.icon svg { width: 16px; height: 16px; fill: var(--text); stroke: var(--text); stroke-width: 0; }
-button.icon svg #waves { stroke-width: 1.6; }
-#sound.off svg #waves { opacity: 0.15; }
 #scrub { flex: 1; min-width: 260px; accent-color: var(--accent); height: 4px; }
 #keys { color: var(--dim); font-size: 11.5px; padding: 2px 4px 0; }
 
@@ -150,3 +148,15 @@ html.web #loader { display: flex; flex-direction: column; align-items: center; j
 #loader.failed .ld-failbox { display: block; }
 .ld-err { color: #ff9d94; font: 12px/1.4 ui-monospace, Consolas, monospace; margin: 0 0 12px; max-width: 80vw; }
 .ld-fallback { height: 32px; padding: 0 14px; }
+
+/* ---- volume, top right: mute button with a slider that opens on hover (always open on touch) ---- */
+#vol { position: fixed; top: 20px; right: 20px; z-index: 6; display: flex; align-items: center; gap: 2px; height: 32px;
+  padding: 0 2px 0 0; background: var(--plate); border-radius: 4px; transition: opacity 0.6s ease; }
+#vol button.icon { height: 32px; background: none; border: 0; border-radius: 4px; }
+#vol button.icon svg path.on, #vol button.icon svg path.off { stroke: var(--ink); stroke-width: 1.6; }
+#vol svg path.off, #vol.muted svg path.on { display: none; }
+#vol.muted svg path.off { display: inline; }
+#volume { width: 0; opacity: 0; margin: 0; transition: width 0.2s ease, opacity 0.2s ease, margin 0.2s ease; accent-color: var(--ink); cursor: pointer; }
+#vol:hover #volume, #vol:focus-within #volume { width: 84px; opacity: 1; margin: 0 4px 0 10px; }
+@media (hover: none) { #volume { width: 84px; opacity: 1; margin: 0 4px 0 10px; } }
+body.idle #vol, body.nodock #vol { opacity: 0; pointer-events: none; }

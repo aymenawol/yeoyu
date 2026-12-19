@@ -4,7 +4,10 @@
 export class Sound {
   constructor() {
     this.ctx = null;
-    this.enabled = true;
+    // Volume 0..1 and mute, remembered between visits. Starts quiet.
+    const saved = parseFloat(localStorage.getItem("buldak.volume"));
+    this.volume = Number.isFinite(saved) ? Math.max(0, Math.min(1, saved)) : 0.25;
+    this.enabled = localStorage.getItem("buldak.muted") !== "1";
     this.stepBudget = 0;
     this.lastLocator = 0;
   }
@@ -18,16 +21,28 @@ export class Sound {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 3;
     this.master = ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.9 : 0;
+    this.master.gain.value = this._level();
     this.master.connect(comp).connect(ctx.destination);
     this.noise = this._noiseBuffer(2, false);
     this.brown = this._noiseBuffer(6, true);
     this._ambience();
   }
 
-  setEnabled(on) {
-    this.enabled = on;
-    if (this.master) this.master.gain.setTargetAtTime(on ? 0.9 : 0, this.ctx.currentTime, 0.15);
+  // Perceptual curve: the slider's middle sounds like the middle.
+  _level() { return this.enabled ? 2 * Math.pow(this.volume, 1.5) : 0; }
+
+  _apply() {
+    localStorage.setItem("buldak.volume", String(this.volume));
+    localStorage.setItem("buldak.muted", this.enabled ? "0" : "1");
+    if (this.master) this.master.gain.setTargetAtTime(this._level(), this.ctx.currentTime, 0.08);
+  }
+
+  setEnabled(on) { this.enabled = on; this._apply(); }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.volume > 0 && !this.enabled) this.enabled = true;
+    this._apply();
   }
 
   _noiseBuffer(seconds, brown) {
@@ -41,26 +56,107 @@ export class Sound {
     return b;
   }
 
+  // A busy street, always running underneath the simulation's own cues: a low traffic bed,
+  // tyre wash, cars passing at random from either side, and now and then a distant horn.
   _ambience() {
     const ctx = this.ctx;
-    // Distant traffic and city: brown noise through a low filter, slowly breathing.
-    const src = ctx.createBufferSource();
-    src.buffer = this.brown; src.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420;
-    const g = ctx.createGain(); g.gain.value = 0.22;
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
-    const lfoG = ctx.createGain(); lfoG.gain.value = 0.07;
-    lfo.connect(lfoG).connect(g.gain);
-    src.connect(lp).connect(g).connect(this.master);
-    src.start(); lfo.start();
-    // Air: a faint high hiss.
-    const air = ctx.createBufferSource();
-    air.buffer = this.noise; air.loop = true;
-    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 3500;
-    const ag = ctx.createGain(); ag.gain.value = 0.012;
-    air.connect(hp).connect(ag).connect(this.master);
-    air.start();
-    this.ambGain = g;
+    const bus = (this.ambBus = ctx.createGain());
+    bus.gain.value = 1;
+    bus.connect(this.master);
+    const loop = (buf, filters, gain) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      let node = src;
+      for (const [type, f, q] of filters) {
+        const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q) b.Q.value = q;
+        node = node.connect(b);
+      }
+      const g = ctx.createGain(); g.gain.value = gain;
+      node.connect(g).connect(bus);
+      src.start(0, Math.random() * 2);
+      return g;
+    };
+    // Far traffic: low rumble that slowly swells and settles.
+    const rumble = loop(this.brown, [["lowpass", 380]], 0.3);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.09;
+    lfo.connect(lfoG).connect(rumble.gain); lfo.start();
+    // Tyres on asphalt, blocks away.
+    loop(this.noise, [["bandpass", 900, 0.5], ["lowpass", 2600]], 0.018);
+    // City air.
+    loop(this.noise, [["highpass", 4200]], 0.006);
+    this.ambGain = rumble;
+    const passes = () => { this._passBy(); this._passT = setTimeout(passes, 900 + Math.random() * 3600); };
+    const horns = () => { this._horn(); this._hornT = setTimeout(horns, 18000 + Math.random() * 40000); };
+    this._passT = setTimeout(passes, 600);
+    this._hornT = setTimeout(horns, 9000 + Math.random() * 15000);
+  }
+
+  // One car going by: tyre noise and engine swell as it approaches, sweep across, then fade.
+  // Lower pitch after it passes (a light Doppler), louder and longer for closer lanes.
+  _passBy() {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const near = Math.random();                       // 0 far lane .. 1 near lane
+    const dur = 3.2 + (1 - near) * 2.5 + Math.random();
+    const mid = t + dur * (0.45 + Math.random() * 0.1);
+    const end = t + dur;
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const peak = (0.05 + 0.11 * near * near) * (Math.random() < 0.12 ? 1.6 : 1);   // the odd truck or loud car
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(peak, mid);
+    out.gain.exponentialRampToValueAtTime(0.0001, end);
+    let dest = out;
+    if (ctx.createStereoPanner) {
+      const p = ctx.createStereoPanner();
+      p.pan.setValueAtTime(-0.9 * dir, t);
+      p.pan.linearRampToValueAtTime(0.9 * dir, end);
+      out.connect(p); dest = p;
+    }
+    dest.connect(this.ambBus);
+    // Tyres: broadband noise whose brightness peaks as it passes.
+    const n = ctx.createBufferSource(); n.buffer = this.noise; n.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(500, t);
+    bp.frequency.exponentialRampToValueAtTime(1300 + 700 * near, mid);
+    bp.frequency.exponentialRampToValueAtTime(420, end);
+    n.connect(bp).connect(out);
+    n.start(t, Math.random() * 1.5); n.stop(end + 0.05);
+    // Engine: a low buzz, pitch drops a little as it goes past.
+    const o = ctx.createOscillator(); o.type = "sawtooth";
+    const f = 55 + Math.random() * 35;
+    o.frequency.setValueAtTime(f * 1.06, t);
+    o.frequency.setValueAtTime(f * 1.06, mid - 0.3);
+    o.frequency.linearRampToValueAtTime(f * 0.94, mid + 0.3);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+    const og = ctx.createGain(); og.gain.value = 0.35;
+    o.connect(lp).connect(og).connect(out);
+    o.start(t); o.stop(end + 0.05);
+  }
+
+  // A distant car horn: two detuned tones, short, dulled by distance.
+  _horn() {
+    if (!this.ctx || this.ctx.state !== "running") return;
+    const ctx = this.ctx;
+    const beeps = Math.random() < 0.4 ? 2 : 1;
+    const pan = Math.random() * 1.6 - 0.8;
+    for (let k = 0; k < beeps; k++) {
+      const t = ctx.currentTime + k * 0.32, len = beeps > 1 ? 0.18 : 0.35 + Math.random() * 0.3;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.022, t + 0.02);
+      env.gain.setValueAtTime(0.022, t + len);
+      env.gain.linearRampToValueAtTime(0, t + len + 0.05);
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1100;
+      for (const fr of [415, 520]) {
+        const o = ctx.createOscillator(); o.type = "square"; o.frequency.value = fr;
+        o.connect(lp); o.start(t); o.stop(t + len + 0.08);
+      }
+      let node = lp.connect(env);
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; node = node.connect(p); }
+      node.connect(this.ambBus);
+    }
   }
 
   _out(pan = 0, gain = 1) {
@@ -110,6 +206,27 @@ export class Sound {
       g.gain.exponentialRampToValueAtTime(0.0005, t + 0.14);
       o.connect(g).connect(this.master);
       o.start(t); o.stop(t + 0.16);
+    }
+  }
+
+  // Car light turns green: two bright rising notes.
+  carGreen() { this._notes([[659, 0], [988, 0.14]], "sine", 0.075, 0.5); }
+
+  // Car light turns red: two lower falling notes, a little rounder and longer.
+  carRed() { this._notes([[494, 0], [330, 0.2]], "triangle", 0.09, 0.7); }
+
+  _notes(notes, type, level, len) {
+    if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    for (const [f, dt] of notes) {
+      const t = ctx.currentTime + dt;
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+      o.connect(g).connect(this.master);
+      o.start(t); o.stop(t + len + 0.05);
     }
   }
 
