@@ -2,6 +2,7 @@
 # Values and their basis come from docs/plan.md (Research findings, Parameters).
 # Base pedestrian time = walk_min_s + crossing_length_m / design_speed_mps
 # For a 20 m crossing: US 25.7 s, KR 27.0 s, KR_PROTECTED 35.6 s.
+# Yellow, all-red and buffer are fixed and never adapted (docs/plan.md, Signal control logic).
 
 US:
   design_speed_mps: 1.07   # 3.5 ft/s clearance walking speed (MUTCD)
@@ -14,6 +15,9 @@ US:
   approach_zone_m: 8       # assumption, about 6 s of walking
   speed_floor_mps: 0.3     # floor on smoothed speed in the extension rule
   ext_margin_s: 2          # added to the largest time needed in the extension rule
+  yellow_s: 4              # vehicle yellow; typical 3-6 s by approach speed (ITE)
+  all_red_s: 2             # all-red clearance; typical 1-2 s
+  buffer_s: 3              # after pedestrian clearance; MUTCD minimum 3 s
 
 KR:
   design_speed_mps: 1.0    # Korea standard: 7 s entry time plus 1 s per metre
@@ -26,6 +30,9 @@ KR:
   approach_zone_m: 8
   speed_floor_mps: 0.3
   ext_margin_s: 2
+  yellow_s: 4              # vehicle yellow; typical 3-6 s by approach speed (ITE)
+  all_red_s: 2             # all-red clearance; typical 1-2 s
+  buffer_s: 3              # after pedestrian clearance; MUTCD minimum 3 s
 
 KR_PROTECTED:
   design_speed_mps: 0.7    # child and senior protection zones
@@ -38,3 +45,6 @@ KR_PROTECTED:
   approach_zone_m: 8
   speed_floor_mps: 0.3
   ext_margin_s: 2
+  yellow_s: 4              # vehicle yellow; typical 3-6 s by approach speed (ITE)
+  all_red_s: 2             # all-red clearance; typical 1-2 s
+  buffer_s: 3              # after pedestrian clearance; MUTCD minimum 3 s

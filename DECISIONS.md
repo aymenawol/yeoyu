@@ -57,3 +57,10 @@ Append only. Each entry: date, who, decision, reason.
 - **Speed smoothing fix.** The 0.5 s median shrinks at a track's ends, which made speed there about 12% low. Speed now comes only from full median windows, and the ends take the nearest full value.
 - **Known viewer limitation.** A far-side starter's walking direction is inferred from a `waiting_far` tick. A person with no `waiting_far` tick is drawn as starting from the near side.
 - **README Commands** now lists the Workstream B commands. The README is shared, so Aymen sees this in the pull request.
+
+## 2026-12-18 · Aymen
+- **Yellow 4 s, all-red 2 s, buffer 3 s in all three profiles** (contract change to `config/profiles.yaml`). Basis: MUTCD requires a buffer of at least 3 s after pedestrian clearance; yellow and all-red are typical values (ITE yellow 3 to 6 s by approach speed, all-red 1 to 2 s; Korean signals commonly use 3 s yellow). Same values in every profile so timing differences come only from the walking-speed rules. Exact sources to be linked in `results/numbers.md` before the deck.
+- **WALK stays at `walk_min_s`; no invented slack.** Answers Andre's early-return question: with WALK at its minimum, a WALK-only early return rarely saves time. Variant A's savings come from skipping the pedestrian phase when nobody waits and from group hold; Variant B (ending clearance early) shows what a rule change would add. Report it that way rather than lengthening WALK to make early return look useful.
+- **Sweep rows use `<scenario>@<param>=<value>`**, as Andre proposed and `report.py` already reads.
+- **Merge order changed.** Workstream B merged into `main` on Dec 18 (PR #1) because it was finished and touches no contract file. `feat/engine` branches from that `main`; after it merges, a follow-up swaps the stub controller for `get_controller(name)` and unskips the integration test.
+- **Scenarios.** Task 5 runs seven core scenarios, with senior zone at both 12 m and 30 m so the fix report can tie a recommendation to crossing length. Event egress and emergency vehicle move to Task 7 with the features they need.

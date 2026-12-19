@@ -34,13 +34,13 @@ Run and show each done-when check before starting the next task.
 
 | Task | Date | Build | Done when |
 | --- | --- | --- | --- |
-| 0 Contract commit | Dec 18, with Andre, on `main` | The seven shared contract files; README table and `CODEOWNERS` updated for `schemas/`, `fixtures/` and `report.py` | `pytest` runs; `fixtures/sample_log.json` validates against the schema; both people have pulled `main` |
+| 0 Contract commit (done) | Dec 18, with Andre, on `main` | The seven shared contract files; README table and `CODEOWNERS` updated for `schemas/`, `fixtures/` and `report.py` | `pytest` runs; `fixtures/sample_log.json` validates against the schema; both people have pulled `main` |
 | 1 Baseline controllers | Dec 19 | `fixed` and `actuated` | Unit tests confirm phase order and durations per profile; a 20 m crossing gives 25.7 s (US), 27 s (KR), 35.6 s (KR_PROTECTED) of pedestrian time |
 | 2 Camera-driven controllers | Dec 20 | `extend_only`, `adaptive_A`, `adaptive_B`, and `get_controller(name)` | Safety invariants pass on 1,000 random scenarios in a minimal test loop; with `detection_health` at 0, output equals `fixed` |
 | 3 Simulator | Dec 21 | World, pedestrian types, vehicle queue, sensing noise | A lone 1.0 m/s walker crosses 20 m in 20 s; the same seed gives the same run twice |
 | 4 Writers | Dec 22 | Event-log writer with a time window; results CSV writer | Every log validates against the schema; CSV columns match the contract exactly |
-| 5 Experiments | Dec 22 | Eight scenarios by five controllers by 30 seeds; a `--quick` mode with two scenarios and three seeds | Full run finishes in under 10 minutes; `--quick` in under 30 seconds |
-| 6 Fix report | Dec 23 | `fix_report.py`: from the results CSV, rank each scenario by how often the extension cap was reached (`cycles_cap_hit / cycles`) and by stranded rate; write `results/fix_report.csv` with a suggested change (refuge island, shorter crossing) | Runs on the `--quick` results; the senior-zone scenario ranks above quiet night; the thresholds are logged in `DECISIONS.md` |
+| 5 Experiments | Dec 22 | The seven core scenarios (quiet night, commute peak, senior zone at 12 m, senior zone at 30 m, school release, strip tourists, bad sensing) by five controllers by 30 seeds; a `--quick` mode with two scenarios and three seeds. Event egress and emergency vehicle join in Task 7 |  Full run finishes in under 10 minutes; `--quick` in under 30 seconds |
+| 6 Fix report | Dec 23 | `fix_report.py`: from the results CSV, rank each scenario by how often the extension cap was reached (`cycles_cap_hit / cycles`) and by stranded rate; write `results/fix_report.csv` with a suggested change and the reason for it (long crossing hitting the cap → refuge island or curb extensions; high slow-walker share → protection-zone timing) | Runs on the `--quick` results; senior zone at 30 m ranks above senior zone at 12 m, which ranks above quiet night; the thresholds are logged in `DECISIONS.md` |
 | 7 Sweeps and events | Dec 23 | Sensitivity sweeps for `ext_max_s`, `group_size`, `hold_max_s`; event profile; emergency preemption | Sweep rows appear in the results CSV with the swept value in the `scenario` name. Cut this task first if late |
 
 ## Files
@@ -56,10 +56,18 @@ Run and show each done-when check before starting the next task.
 
 ## Merging
 
-This branch merges first. Merge `main` into `feat/engine`, run `pytest` and
-`python -m crosswalk.experiments --quick`, and open a pull request. Andre
-reviews one thing: that no contract file changed. The rest of the merge
-sequence and the post-merge checks are in `docs/contract.md`.
+Workstream B merged into `main` first, on December 18, because it was finished
+(it runs on the stub controller). Branch `feat/engine` from that `main`, so the
+viewer and report are available locally from day one. Merge `main` into
+`feat/engine` every morning (merge, not rebase). When the branch is finished,
+run `pytest` and `python -m crosswalk.experiments --quick` and open a pull
+request; the only review question is whether a contract file changed. After it
+merges, a small follow-up swaps the stub for `get_controller(name)`, removes
+the skip mark from `tests/test_integration.py` and reruns shadow mode. The
+post-merge checks are in `docs/contract.md`.
+
+The Korean team meets on December 23 (Korea time), the evening of December 22
+in Las Vegas. Tell them the first experiment charts arrive December 23 to 24.
 
 ## Kickoff prompt for Claude
 
