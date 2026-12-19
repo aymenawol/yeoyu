@@ -1,4 +1,4 @@
-# Buldak Safe Crossing — rules for Claude
+# Yeoyu — rules for Claude
 
 Team Buldak's entry for the DRUIC–UNLV Global AI Innovation Challenge (final January 5, 2027).
 The full plan is `docs/plan.md`. Read it before any phase work.

@@ -80,7 +80,7 @@ December 27 team meeting.
 Paste at the start of every session on this branch, changing only the task line.
 
 ```
-You are working on branch feat/demo-data of buldak-safe-crossing.
+You are working on branch feat/demo-data of yeoyu.
 Read CLAUDE.md, docs/plan.md, docs/contract.md, docs/workstream-b.md,
 progress/andre.md and DECISIONS.md before writing anything.
 

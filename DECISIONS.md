@@ -177,3 +177,9 @@ Append only. Each entry: date, who, decision, reason.
   Cars pass every 0.5 to 2 seconds while the car light is green (sometimes two close together) and every
   2 to 6 seconds while it is red. Horns are rarer and quieter.
 
+## 2026-12-19 · Aymen (name)
+
+- **The project is now called Yeoyu** (여유, "leeway" or "time to spare"), chosen for the Korea–U.S. team.
+  The team is still Team Buldak. GitHub repo `aymenawol/yeoyu` (the old URL redirects), Vercel project `yeoyu` at
+  https://yeoyu-signal.vercel.app (`yeoyu.vercel.app` belongs to someone else; the old address redirects).
+  The Python package keeps the name `crosswalk`.

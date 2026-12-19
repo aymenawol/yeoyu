@@ -1,4 +1,4 @@
-// Buldak Safe Crossing 3D: the app shell. Rendering, post effects, cameras, playback and controls.
+// Yeoyu 3D: the app shell. Rendering, post effects, cameras, playback and controls.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";

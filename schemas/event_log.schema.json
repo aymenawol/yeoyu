@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "event_log.schema.json",
-  "title": "Buldak Safe Crossing event log",
+  "title": "Yeoyu event log",
   "description": "Shared contract (docs/contract.md). Bump meta.schema_version on any change.",
   "type": "object",
   "required": ["meta", "ticks", "events", "summary"],

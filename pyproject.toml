@@ -9,7 +9,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "buldak-safe-crossing"
+name = "yeoyu"
 version = "0.1.0"
 description = "Adaptive crosswalk signal: controllers, simulator, shadow mode and replay viewer"
 readme = "README.md"
