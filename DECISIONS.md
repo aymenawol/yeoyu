@@ -211,5 +211,7 @@ Append only. Each entry: date, who, decision, reason.
   (the same people as the live view; drop-ins are not counted) and returns the experiment totals. The
   results screen shows five numbers per signal, the better one in teal when comparing, over soft
   generated music (pad chords and a few bell notes) while the street fades down. Back resumes where it
-  was; Restart starts the scenario again.
+  was; Restart starts the scenario again.- **Music always on (same day):** the soft music now plays under the street from the first click, not
+  only on the results screen, with an on/off button (a note icon) between the volume control and help,
+  key N, remembered between visits. The results screen only fades the street down.
 

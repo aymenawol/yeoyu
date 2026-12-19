@@ -259,3 +259,9 @@ body.overkerb #kerbtip { display: block; }
 .res-actions button { height: 36px; padding: 0 16px; }
 .res-actions .res-back { background: var(--ink); color: #0d0f14; border-color: var(--ink); }
 
+/* ---- music toggle, between volume and help ---- */
+#musicBtn { width: 32px; height: 32px; padding: 0; background: var(--plate); border: 0; border-radius: 4px; }
+#musicBtn svg { width: 16px; height: 16px; fill: var(--ink); stroke: var(--ink); }
+#musicBtn .slash { display: none; }
+#musicBtn.off svg { opacity: 0.55; }
+#musicBtn.off .slash { display: inline; }

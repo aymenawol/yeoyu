@@ -8,6 +8,7 @@ export class Sound {
     const saved = parseFloat(localStorage.getItem("yeoyu.volume"));
     this.volume = Number.isFinite(saved) ? Math.max(0, Math.min(1, saved)) : 0.25;
     this.enabled = localStorage.getItem("yeoyu.muted") !== "1";
+    this.musicOn = localStorage.getItem("yeoyu.music") !== "0";   // soft music under the street, on by default
     this.stepBudget = 0;
     this.lastLocator = 0;
   }
@@ -26,7 +27,17 @@ export class Sound {
     this.noise = this._noiseBuffer(2, false);
     this.brown = this._noiseBuffer(6, true);
     this._ambience();
+    if (this.musicOn) this.music(true);
   }
+
+  setMusic(on) {
+    this.musicOn = on;
+    localStorage.setItem("yeoyu.music", on ? "1" : "0");
+    this.music(on);
+  }
+
+  // The street fades down behind the results screen and comes back after.
+  duck(on) { this.ambBus?.gain.setTargetAtTime(on ? 0.35 : 1, this.ctx.currentTime, 1.0); }
 
   // Perceptual curve: the slider's middle sounds like the middle.
   _level() { return this.enabled ? 2 * Math.pow(this.volume, 1.5) : 0; }
@@ -230,8 +241,7 @@ export class Sound {
     }
   }
 
-  // Soft music for the results screen: slow pad chords with a few quiet bell notes on top.
-  // The street fades down underneath while it plays.
+  // Soft background music: slow pad chords with a few quiet bell notes on top, under the street.
   music(on) {
     if (!this.ctx) return;
     const ctx = this.ctx, now = ctx.currentTime;
@@ -242,15 +252,13 @@ export class Sound {
       const old = this._music.bus;
       setTimeout(() => old.disconnect(), 4000);
       this._music = null;
-      this.ambBus?.gain.setTargetAtTime(1, now, 1.2);
       return;
     }
     if (this._music) return;
     const bus = ctx.createGain(); bus.gain.value = 0;
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
     bus.connect(lp).connect(this.master);
-    bus.gain.setTargetAtTime(0.55, now, 1.5);
-    this.ambBus?.gain.setTargetAtTime(0.3, now, 1.2);
+    bus.gain.setTargetAtTime(0.4, now, 2.5);
     // Fmaj7, Em7, Dm7, Cmaj7 (as MIDI notes), four seconds each.
     const CHORDS = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]];
     const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);

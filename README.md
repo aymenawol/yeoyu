@@ -109,7 +109,7 @@ simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX
 | ← / → | Back / forward 5 s (scrub bar in the dock) |
 | 1–6 | Street, cars (driver's eye, middle of the road), signal close-up, overhead, slow orbit, free camera (drag to orbit). Also in the camera drop-up in the dock |
 | A | Add a person: kerbs light up amber, click one, pick who. People you add get amber brackets and an "Added" label |
-| E | Skip to end: totals for the whole hour for each signal, with soft music. Back returns to the crossing; Restart starts over |
+| E | Skip to end: totals for the whole hour for each signal. Back returns to the crossing; Restart starts over |
 | ? | About and help panel (also the ? button under the volume control) |
 | C | Side by side with fixed timing |
 | D | Debug: speeds over heads, phase and queue panel (for Q&A) |
@@ -117,6 +117,7 @@ simulator and controllers live behind it. Use Chrome or Edge on the laptop's RTX
 | T | Hide or show the boxes and text panels |
 | I | Show or hide the scenario card |
 | M | Mute / unmute (volume slider top right) |
+| N | Soft background music on / off (on by default; the note button top right) |
 | F | Full screen |
 
 ### Web version (runs in any browser, no server)
