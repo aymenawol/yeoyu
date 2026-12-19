@@ -1,214 +1,163 @@
-// Loading screen for the web build, shown while Python downloads and starts in the browser.
-// A dusk street: the zebra crossing is the progress bar, a faceless walker crosses as it fills,
-// boxed like the camera demo (its label is the download speed), and the walk signal counts
-// down the seconds left. Shown only when <html> has class "web" (set by python -m crosswalk.web).
+// Loading screen for the web build: a small walker crossing a zebra strip in the middle of the screen,
+// and one status line under it. The walker's position is the real load progress, so it reaches the far
+// side when the simulator is ready. Shown only when <html> has class "web" (set by python -m crosswalk.web).
 
 const NS = "http://www.w3.org/2000/svg";
-const W = 900, H = 330, KERB_L = 150, KERB_R = 750, ROAD_Y = 236, STRIPES = 10;
-const FACTS = [
-  "Crosswalk lights are timed for one walking speed. People don't all walk at one speed.",
-  "At 0.6 m/s, a slow walker needs 50 seconds to cross 30 metres.",
-  "Our signal adds time when someone needs it, and gives it back to cars when nobody does.",
-  "This is real Python running in your browser: the same simulator and controllers as our experiments.",
-  "Red box: won't make it before the light changes. Teal box: the light just gave them more time.",
-  "If the camera can't see well, the signal falls back to normal timing. Safe by default.",
-  "Crossings where the extra time keeps running out get flagged for a physical fix, like a median island.",
-];
-const STAGES = { runtime: "Downloading Python", packages: "Loading numpy", code: "Loading our simulator",
+const W = 300, H = 120, GROUND = 104, STRIPES = 9, X0 = 24, X1 = W - 24;
+// Body proportions (px). Leg segments are equal; the walk cycle length follows from stride.
+const SEG = 15, LEG = SEG * 2, TORSO = 26, ARM1 = 12, ARM2 = 11, HEAD = 6.5;
+const HIP_SWING = 0.42;   // radians either side of vertical
+const CYCLE_PX = 4 * LEG * Math.sin(HIP_SWING);   // two steps
+const STAGES = { runtime: "Downloading Python", packages: "Loading numpy", code: "Loading the simulator",
                  warmup: "Starting the signal controller", ready: "Ready" };
 
-const el = (tag, attrs = {}, parent = null) => {
+const el = (tag, attrs, parent) => {
   const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (parent) parent.appendChild(e);
+  parent.appendChild(e);
   return e;
 };
-// Deterministic pseudo-random, so the skyline is the same on every load.
-const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-
-function scene(svg) {
-  const defs = el("defs", {}, svg);
-  const sky = el("linearGradient", { id: "ldSky", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  el("stop", { offset: "0", "stop-color": "#2a2f45" }, sky);
-  el("stop", { offset: "0.55", "stop-color": "#4a3f4f" }, sky);
-  el("stop", { offset: "1", "stop-color": "#7a5a52" }, sky);
-  const glow = el("radialGradient", { id: "ldLamp" }, defs);
-  el("stop", { offset: "0", "stop-color": "#ffd9a0", "stop-opacity": "0.55" }, glow);
-  el("stop", { offset: "1", "stop-color": "#ffd9a0", "stop-opacity": "0" }, glow);
-  const fade = el("linearGradient", { id: "ldFade", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-  el("stop", { offset: "0", "stop-color": "#0d0f14", "stop-opacity": "0" }, fade);
-  el("stop", { offset: "1", "stop-color": "#0d0f14", "stop-opacity": "1" }, fade);
-
-  el("rect", { x: 0, y: 0, width: W, height: ROAD_Y, fill: "url(#ldSky)", opacity: 0.55 }, svg);
-  // Skyline with lit windows.
-  const city = el("g", { class: "ld-city" }, svg);
-  let x = -10, i = 0;
-  while (x < W) {
-    const bw = 46 + rnd(i) * 70, bh = 60 + rnd(i + 50) * 120;
-    el("rect", { x, y: ROAD_Y - 18 - bh, width: bw, height: bh + 18, fill: i % 2 ? "#14171f" : "#181b24" }, city);
-    for (let wy = ROAD_Y - bh - 6; wy < ROAD_Y - 30; wy += 14) for (let wx = x + 7; wx < x + bw - 10; wx += 12) {
-      const k = i * 31 + wx * 7 + wy;
-      if (rnd(k) > 0.62) el("rect", { x: wx, y: wy, width: 5, height: 7, fill: "#f2c879", opacity: (0.25 + rnd(k + 1) * 0.55).toFixed(2), class: rnd(k + 2) > 0.93 ? "ld-flick" : "" }, city);
-    }
-    x += bw + 4 + rnd(i + 9) * 14;
-    i++;
-  }
-  el("rect", { x: 0, y: ROAD_Y - 70, width: W, height: 70, fill: "url(#ldFade)", opacity: 0.5 }, svg);
-
-  // Kerbs and road.
-  el("rect", { x: 0, y: ROAD_Y - 4, width: KERB_L, height: H - ROAD_Y + 4, fill: "#2b2f38" }, svg);
-  el("rect", { x: KERB_R, y: ROAD_Y - 4, width: W - KERB_R, height: H - ROAD_Y + 4, fill: "#2b2f38" }, svg);
-  el("rect", { x: 0, y: ROAD_Y - 4, width: KERB_L, height: 3, fill: "#3b404b" }, svg);
-  el("rect", { x: KERB_R, y: ROAD_Y - 4, width: W - KERB_R, height: 3, fill: "#3b404b" }, svg);
-  el("rect", { x: KERB_L, y: ROAD_Y, width: KERB_R - KERB_L, height: H - ROAD_Y, fill: "#16191f" }, svg);
-
-  // Zebra stripes: the progress bar.
-  const stripes = [];
-  const gap = (KERB_R - KERB_L) / STRIPES;
-  for (let s = 0; s < STRIPES; s++) {
-    const sx = KERB_L + s * gap + gap * 0.22, sw = gap * 0.56;
-    el("rect", { x: sx, y: ROAD_Y + 10, width: sw, height: 70, rx: 2, fill: "#232731" }, svg);
-    stripes.push(el("rect", { x: sx, y: ROAD_Y + 10, width: 0, height: 70, rx: 2, fill: "#ece8e0", class: "ld-stripe" }, svg));
-  }
-  // Crosswalk outline, like the cyan box in the camera demo.
-  el("rect", { x: KERB_L + 4, y: ROAD_Y + 4, width: KERB_R - KERB_L - 8, height: 82, fill: "none", stroke: "#4fe3c1", "stroke-opacity": 0.55, "stroke-width": 1.5 }, svg);
-
-  // Street lamp, left.
-  el("circle", { cx: 70, cy: 92, r: 90, fill: "url(#ldLamp)" }, svg);
-  el("rect", { x: 66, y: 92, width: 4, height: ROAD_Y - 92, fill: "#3a3e47" }, svg);
-  el("rect", { x: 56, y: 86, width: 24, height: 7, rx: 3, fill: "#ffe2b0" }, svg);
-
-  // Pedestrian signal, right kerb: walking figure and a countdown.
-  const sig = el("g", { transform: `translate(${KERB_R + 54} 0)` }, svg);
-  el("rect", { x: -2, y: 120, width: 4, height: ROAD_Y - 120, fill: "#3a3e47" }, sig);
-  el("rect", { x: -24, y: 70, width: 48, height: 74, rx: 6, fill: "#0b0c10", stroke: "#2c3039" }, sig);
-  const walkIcon = el("g", { class: "ld-walkicon", transform: "translate(0 92)" }, sig);
-  el("circle", { cx: 1, cy: -11, r: 3.2 }, walkIcon);
-  el("path", { d: "M0 -7 L-3 4 L-7 13 M-3 4 L3 7 L5 14 M-1 -5 L-7 1 M0 -5 L6 -1", fill: "none", "stroke-width": 2.6, "stroke-linecap": "round", "stroke-linejoin": "round" }, walkIcon);
-  const count = el("text", { x: 0, y: 136, "text-anchor": "middle", class: "ld-count" }, sig);
-  count.textContent = "--";
-
-  // The walker: a faceless figure like the ones in the 3D view, with a tracking box.
-  const walker = el("g", { class: "ld-walker" }, svg);
-  const box = el("g", { class: "ld-box" }, walker);
-  el("rect", { x: -22, y: -112, width: 44, height: 114, rx: 2, class: "ld-boxrect" }, box);
-  const tagBg = el("rect", { x: -23, y: -131, width: 70, height: 16, rx: 2, class: "ld-tagbg" }, box);
-  const tag = el("text", { x: -19, y: -119, class: "ld-tag" }, box);
-  tag.textContent = "";
-  el("rect", { x: -23, y: 7, width: 46, height: 4, fill: "rgba(255,255,255,0.22)" }, box);
-  const bar = el("rect", { x: -23, y: 7, width: 0, height: 4, class: "ld-bar" }, box);
-  el("ellipse", { cx: 0, cy: 1, rx: 17, ry: 4, fill: "rgba(0,0,0,0.45)" }, walker);
-  const body = el("g", { class: "ld-body" }, walker);
-  const limb = (cls, d, w) => el("path", { class: cls, d, "stroke-width": w, "stroke-linecap": "round", fill: "none" }, body);
-  limb("ld-leg ld-back", "M0 -50 L0 -2", 9);
-  limb("ld-arm ld-back", "M0 -86 L0 -56", 7);
-  el("rect", { x: -8, y: -92, width: 16, height: 46, rx: 8, class: "ld-torso" }, body);
-  el("circle", { cx: 1, cy: -101, r: 9, class: "ld-head" }, body);
-  limb("ld-leg ld-front", "M0 -50 L0 -2", 9);
-  limb("ld-arm ld-front", "M0 -86 L0 -56", 7);
-
-  return { stripes, gap, walker, box, tag, tagBg, bar, count };
-}
 
 class Loader {
   constructor() {
     this.root = document.getElementById("loader");
     this.active = !!this.root && document.documentElement.classList.contains("web");
     if (!this.active) return;
-    this.svg = this.root.querySelector("svg");
-    this.parts = scene(this.svg);
-    this.shown = 0; this.target = 0; this.rate = 0; this.stage = "runtime"; this.done = false;
-    this.factI = Math.floor(Math.random() * FACTS.length);
-    this._fact();
-    this.factTimer = setInterval(() => this._fact(), 5200);
+    const svg = this.root.querySelector("svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const gap = (X1 - X0) / STRIPES;
+    this.stripes = [];
+    for (let i = 0; i < STRIPES; i++) {
+      const x = X0 + i * gap + gap * 0.18, w = gap * 0.64;
+      el("rect", { x, y: GROUND + 2, width: w, height: 6, fill: "#2a2d34" }, svg);
+      this.stripes.push({ r: el("rect", { x, y: GROUND + 2, width: 0, height: 6, fill: "#e8e4dc" }, svg), w, x });
+    }
+    const g = el("g", {}, svg);
+    const limb = (color, w) => el("path", { fill: "none", stroke: color, "stroke-width": w, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    this.backArm = limb("#8f8b84", 4.2);
+    this.backLeg = limb("#8f8b84", 5.4);
+    this.torso = limb("#e8e4dc", 8);
+    this.head = el("circle", { r: HEAD, fill: "#e8e4dc" }, g);
+    this.frontLeg = limb("#e8e4dc", 5.4);
+    this.frontArm = limb("#e8e4dc", 4.2);
+    this.shown = 0; this.target = 0; this.phase = 0; this.stride = 0; this.stage = "runtime";
     this.root.classList.add("on");
-    this.t0 = performance.now();
-    const tick = () => { if (!this.gone) { this._draw(); requestAnimationFrame(tick); } };
+    this._status();
+    let last = performance.now();
+    const tick = (now) => {
+      if (this.gone) return;
+      this._draw(Math.max(0, Math.min(0.05, (now - last) / 1000)));
+      last = now;
+      requestAnimationFrame(tick);
+    };
     requestAnimationFrame(tick);
-  }
-
-  _fact() {
-    const f = this.root.querySelector(".ld-fact");
-    f.classList.add("out");
-    setTimeout(() => { f.textContent = FACTS[this.factI++ % FACTS.length]; f.classList.remove("out"); }, 350);
   }
 
   update(m) {
     if (!this.active || this.done) return;
     if (m.type === "ready") return this.finish();
     this.stage = m.stage || this.stage;
-    // Downloads are most of the time; the last steps run on this device and get a fixed share.
-    const share = { runtime: [0, 0.8], packages: [0, 0.92], code: [0.92, 0.95], warmup: [0.95, 0.99] }[this.stage] || [0, 0.99];
-    const byBytes = (m.frac || 0) * 0.92;
-    this.target = Math.max(this.target, Math.min(share[1], Math.max(share[0], byBytes)));
-    if (m.rate) this.rate = m.rate;
+    // Downloads are measured in bytes. The last steps run on this device, so they get the final stretch.
+    const p = { runtime: (m.frac || 0) * 0.88, packages: (m.frac || 0) * 0.88, code: 0.9, warmup: 0.94 }[this.stage] ?? 0;
+    this.target = Math.max(this.target, Math.min(0.97, p));
     this.bytes = m.bytes; this.total = m.total;
+    this._status();
   }
 
+  // Ready: walk the last stretch quickly, then fade as the walker reaches the far side.
   finish() {
+    if (!this.active) return Promise.resolve();
     this.done = true;
-    this.target = 1;
     this.stage = "ready";
-    this.root.classList.add("ready");
-    return new Promise((resolve) => setTimeout(() => {
-      this.root.classList.add("out");
-      setTimeout(() => { this.gone = true; clearInterval(this.factTimer); this.root.remove(); resolve(); }, 900);
-    }, 1100));
+    this.target = 1;
+    this._status();
+    return new Promise((resolve) => { this._onArrive = resolve; });
   }
 
   hide() {
     if (!this.active || this.gone) return;
     this.done = true;
-    this.root.classList.add("out");
-    setTimeout(() => { this.gone = true; clearInterval(this.factTimer); this.root.remove(); }, 900);
+    this._fadeOut();
   }
 
   fail(message, onFallback) {
     if (!this.active) return;
     this.done = true;
     this.root.classList.add("failed");
-    this.root.querySelector(".ld-status").textContent = "Your browser couldn't start Python here.";
+    this.root.querySelector(".ld-status").textContent = "Python couldn't start in this browser.";
     this.root.querySelector(".ld-err").textContent = message || "";
-    const b = this.root.querySelector(".ld-fallback");
-    b.onclick = () => { this.root.classList.add("out"); setTimeout(() => { this.gone = true; this.root.remove(); }, 700); onFallback && onFallback(); };
+    this.root.querySelector(".ld-fallback").onclick = () => { this._fadeOut(); onFallback && onFallback(); };
   }
 
-  _draw() {
-    const p = this.parts, now = performance.now();
-    // While waiting on this device (no bytes moving), creep forward a little so it never looks frozen.
-    if (!this.done && (this.stage === "warmup" || this.stage === "code")) this.target = Math.min(0.99, this.target + 0.0006);
-    this.shown += (this.target - this.shown) * (this.done ? 0.09 : 0.06);
-    const prog = this.shown;
-    // Stripes fill left to right.
-    const filled = prog * STRIPES;
-    p.stripes.forEach((s, i) => {
-      const f = Math.max(0, Math.min(1, filled - i));
-      s.setAttribute("width", (p.gap * 0.56 * f).toFixed(1));
-    });
-    // Walker position along the crossing, from the left kerb to the right one.
-    const x = KERB_L - 70 + prog * (KERB_R - KERB_L + 100);
-    p.walker.setAttribute("transform", `translate(${x.toFixed(1)} ${ROAD_Y + 46})`);
-    const mbps = this.rate / 1e6;
-    const label = this.stage === "ready" ? "ready" : this.stage === "warmup" || this.stage === "code" ? "starting" : mbps > 0.05 ? `${mbps.toFixed(1)} MB/s` : "…";
-    if (p.tag.textContent !== label) {
-      p.tag.textContent = label;
-      p.tagBg.setAttribute("width", Math.max(44, label.length * 7 + 10));
-    }
-    p.bar.setAttribute("width", (46 * prog).toFixed(1));
-    // Countdown: seconds left at the current rate.
-    let secs = null;
-    if (this.stage === "ready") secs = 0;
-    else if (this.rate > 0 && this.total && this.bytes < this.total) secs = Math.ceil((this.total - this.bytes) / this.rate + 1.5);
-    else if (this.stage === "warmup" || this.stage === "code") secs = 1;
-    const c = secs === null ? "--" : String(Math.min(99, secs));
-    if (p.count.textContent !== c) p.count.textContent = c;
-    // Words.
+  _fadeOut() {
+    if (this._fading) return;
+    this._fading = true;
+    this.root.classList.add("out");
+    setTimeout(() => { this.gone = true; this.root.remove(); }, 500);
+  }
+
+  _status() {
+    if (this.root.classList.contains("failed")) return;
+    const mb = this.bytes && (this.stage === "runtime" || this.stage === "packages")
+      ? ` · ${(this.bytes / 1e6).toFixed(1)} of ${(this.total / 1e6).toFixed(1)} MB` : "";
+    const text = `${STAGES[this.stage] || "Loading"}${mb}`;
     const st = this.root.querySelector(".ld-status");
-    const mb = this.bytes ? ` · ${(this.bytes / 1e6).toFixed(1)} of ${(this.total / 1e6).toFixed(1)} MB` : "";
-    const text = this.stage === "ready" ? "Ready. Crossing over…" : `${STAGES[this.stage] || "Loading"}${this.stage === "runtime" || this.stage === "packages" ? mb : ""}`;
-    if (!this.root.classList.contains("failed") && st.textContent !== text) st.textContent = text;
-    this.root.style.setProperty("--prog", prog.toFixed(3));
-    void now;
+    if (st.textContent !== text) st.textContent = text;
+  }
+
+  _draw(dt) {
+    // Follow the real progress closely; at the end, cover the last stretch at a brisk walk.
+    const prev = this.shown;
+    if (this.done && this.target === 1) this.shown = Math.min(1, this.shown + Math.max(dt * 0.9, (1 - this.shown) * 0.12));
+    else this.shown += (this.target - this.shown) * Math.min(1, dt * 8);
+    const x = X0 + this.shown * (X1 - X0);
+    const dx = (this.shown - prev) * (X1 - X0);
+    // Stripes fill as the walker passes them.
+    for (const s of this.stripes) s.r.setAttribute("width", (s.w * Math.max(0, Math.min(1, (x - s.x) / s.w))).toFixed(1));
+    // Gait: the cycle advances with distance walked, so feet don't slide; standing still eases to neutral.
+    this.phase += (dx / CYCLE_PX) * Math.PI * 2;
+    const moving = dt > 0 && dx / dt > 2;
+    this.stride += ((moving ? 1 : 0) - this.stride) * Math.min(1, dt * 6);
+    this._pose(x, this.phase, this.stride);
+    if (this.done && this.shown >= 1 && this._onArrive) { const r = this._onArrive; this._onArrive = null; this._fadeOut(); r(); }
+  }
+
+  _pose(x, ph, k) {
+    const leg = (p) => {
+      const hip = HIP_SWING * Math.sin(p) * k;                     // forward is +
+      // Knee: nearly straight at heel strike and through stance, bends most just after toe-off
+      // (thigh slightly behind vertical, swinging forward), then straightens to reach out.
+      const swing = Math.cos(p + 0.55);
+      const knee = (0.08 + 0.9 * Math.max(0, swing) ** 2) * k;
+      return { hip, knee };
+    };
+    const a = leg(ph), b = leg(ph + Math.PI);
+    // The stance leg is the straighter one; the hip sits on it, so it rises as the legs pass each other.
+    const stance = a.knee < b.knee ? a : b;
+    const hipY = GROUND - SEG * Math.cos(stance.hip) - SEG * Math.cos(stance.hip - stance.knee);
+    const hip = [x, hipY];
+    const path = (pts) => "M" + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" L");
+    const legPts = ({ hip: t, knee }) => {
+      const kx = hip[0] + SEG * Math.sin(t), ky = hip[1] + SEG * Math.cos(t);
+      const s = t - knee;
+      const ax = kx + SEG * Math.sin(s), ay = Math.min(GROUND, ky + SEG * Math.cos(s));
+      return [hip, [kx, ky], [ax, ay], [ax + 4.5, ay + 0.5]];
+    };
+    const lean = 0.06 * k;
+    const sh = [hip[0] + TORSO * Math.sin(lean), hip[1] - TORSO * Math.cos(lean)];
+    const arm = (p) => {
+      const t = -0.42 * Math.sin(p) * k;                 // opposite to the leg on the same side
+      const e = t + 0.15 + 0.35 * Math.max(0, -Math.sin(p)) * k;   // elbow bends as the arm comes forward
+      const ex = sh[0] + ARM1 * Math.sin(t), ey = sh[1] + ARM1 * Math.cos(t);
+      return [sh, [ex, ey], [ex + ARM2 * Math.sin(e), ey + ARM2 * Math.cos(e)]];
+    };
+    this.frontLeg.setAttribute("d", path(legPts(a)));
+    this.backLeg.setAttribute("d", path(legPts(b)));
+    this.frontArm.setAttribute("d", path(arm(ph)));
+    this.backArm.setAttribute("d", path(arm(ph + Math.PI)));
+    this.torso.setAttribute("d", path([[hip[0], hip[1] - 2], [sh[0], sh[1] + 3]]));
+    this.head.setAttribute("cx", (sh[0] + 1.5).toFixed(1));
+    this.head.setAttribute("cy", (sh[1] - HEAD - 3).toFixed(1));
   }
 }
 

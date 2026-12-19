@@ -155,4 +155,9 @@ Append only. Each entry: date, who, decision, reason.
   it".
 - **Marks follow relevance** (as Waymo's rider screen emphasises pedestrians over scenery): brackets on
   people at the crossing, labels only on people in trouble, helped, or slow; none on cars.
+- **Loading screen, simplified:** only a small walker crossing a zebra strip in the middle of the screen,
+  with the status line under it (no title, facts, city or signal). The walker's position is the real
+  load progress and it reaches the far side when the simulator is ready. The walk cycle has knees
+  (straight in stance, bent just after toe-off), opposite arm swing and a hip that rises as the legs
+  pass, and it advances with distance so the feet don't slide.
 
