@@ -172,5 +172,8 @@ Append only. Each entry: date, who, decision, reason.
   (always shown on touch screens). M still mutes.
 - **Car light tones:** two rising notes when it turns green, two lower falling notes when it turns red,
   nothing for yellow. Only the right-hand (demonstrated) signal makes them, so compare mode doesn't
-  double up. The pedestrian walk chirp stays as it was.
+  double up. The pedestrian walk chirp stays as it was.- **More cars, less rumble (same day):** the low traffic bed was masking the passing cars, and laptop
+  speakers barely play it anyway. The bed is now half as loud and the cars about three times louder.
+  Cars pass every 0.5 to 2 seconds while the car light is green (sometimes two close together) and every
+  2 to 6 seconds while it is red. Horns are rarer and quieter.
 

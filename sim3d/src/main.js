@@ -318,6 +318,7 @@ function handleEvents(s, dtReal) {
   const main = state.worlds.length - 1;
   const tick = s.a[main];
   const audible = state.playing && state.speed <= 2;
+  if (tick) sound.flow = state.playing && (tick.phase === "VEH_GREEN" || tick.phase === "VEH_YELLOW") ? 1 : 0.3;
   let rang = false;
   for (const e of events) {
     if (e.type === "phase" && e.w === main && state.playing) {

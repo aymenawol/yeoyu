@@ -10,6 +10,7 @@ export class Sound {
     this.enabled = localStorage.getItem("buldak.muted") !== "1";
     this.stepBudget = 0;
     this.lastLocator = 0;
+    this.flow = 1;            // 1 while cars have green, low while they wait
   }
 
   // Browsers allow audio only after a user gesture.
@@ -19,7 +20,7 @@ export class Sound {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18; comp.ratio.value = 3;
+    comp.threshold.value = -14; comp.ratio.value = 8; comp.attack.value = 0.005;
     this.master = ctx.createGain();
     this.master.gain.value = this._level();
     this.master.connect(comp).connect(ctx.destination);
@@ -28,8 +29,8 @@ export class Sound {
     this._ambience();
   }
 
-  // Perceptual curve: the slider's middle sounds like the middle.
-  _level() { return this.enabled ? 2 * Math.pow(this.volume, 1.5) : 0; }
+  // Linear: 25% stays quiet, 100% peaks just under clipping after the compressor.
+  _level() { return this.enabled ? 1.0 * Math.pow(this.volume, 1.0) : 0; }
 
   _apply() {
     localStorage.setItem("buldak.volume", String(this.volume));
@@ -77,17 +78,24 @@ export class Sound {
       return g;
     };
     // Far traffic: low rumble that slowly swells and settles.
-    const rumble = loop(this.brown, [["lowpass", 380]], 0.3);
+    const rumble = loop(this.brown, [["lowpass", 380]], 0.14);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.05;
-    const lfoG = ctx.createGain(); lfoG.gain.value = 0.09;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.04;
     lfo.connect(lfoG).connect(rumble.gain); lfo.start();
     // Tyres on asphalt, blocks away.
-    loop(this.noise, [["bandpass", 900, 0.5], ["lowpass", 2600]], 0.018);
+    loop(this.noise, [["bandpass", 900, 0.5], ["lowpass", 2600]], 0.035);
     // City air.
     loop(this.noise, [["highpass", 4200]], 0.006);
     this.ambGain = rumble;
-    const passes = () => { this._passBy(); this._passT = setTimeout(passes, 900 + Math.random() * 3600); };
-    const horns = () => { this._horn(); this._hornT = setTimeout(horns, 18000 + Math.random() * 40000); };
+    // Cars pass often while the car light is green and much less at red (only the odd car on the far side).
+    // A pass can come with a second car close behind, as traffic does.
+    const passes = () => {
+      this._passBy();
+      if (Math.random() < 0.3 * this.flow) setTimeout(() => this._passBy(), 300 + Math.random() * 700);
+      const gap = this.flow > 0.5 ? 450 + Math.random() * 1300 : 2200 + Math.random() * 3500;
+      this._passT = setTimeout(passes, gap);
+    };
+    const horns = () => { this._horn(); this._hornT = setTimeout(horns, 30000 + Math.random() * 50000); };
     this._passT = setTimeout(passes, 600);
     this._hornT = setTimeout(horns, 9000 + Math.random() * 15000);
   }
@@ -98,11 +106,11 @@ export class Sound {
     if (!this.ctx || this.ctx.state !== "running") return;
     const ctx = this.ctx, t = ctx.currentTime;
     const near = Math.random();                       // 0 far lane .. 1 near lane
-    const dur = 3.2 + (1 - near) * 2.5 + Math.random();
+    const dur = 2.4 + (1 - near) * 2 + Math.random() * 0.8;
     const mid = t + dur * (0.45 + Math.random() * 0.1);
     const end = t + dur;
     const dir = Math.random() < 0.5 ? -1 : 1;
-    const peak = (0.05 + 0.11 * near * near) * (Math.random() < 0.12 ? 1.6 : 1);   // the odd truck or loud car
+    const peak = (0.3 + 0.5 * near * near) * (Math.random() < 0.15 ? 1.5 : 1);   // the odd truck or loud car
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, t);
     out.gain.exponentialRampToValueAtTime(peak, mid);
@@ -117,20 +125,20 @@ export class Sound {
     dest.connect(this.ambBus);
     // Tyres: broadband noise whose brightness peaks as it passes.
     const n = ctx.createBufferSource(); n.buffer = this.noise; n.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.7;
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.6;
     bp.frequency.setValueAtTime(500, t);
-    bp.frequency.exponentialRampToValueAtTime(1300 + 700 * near, mid);
+    bp.frequency.exponentialRampToValueAtTime(1500 + 900 * near, mid);
     bp.frequency.exponentialRampToValueAtTime(420, end);
     n.connect(bp).connect(out);
     n.start(t, Math.random() * 1.5); n.stop(end + 0.05);
     // Engine: a low buzz, pitch drops a little as it goes past.
     const o = ctx.createOscillator(); o.type = "sawtooth";
     const f = 55 + Math.random() * 35;
-    o.frequency.setValueAtTime(f * 1.06, t);
-    o.frequency.setValueAtTime(f * 1.06, mid - 0.3);
-    o.frequency.linearRampToValueAtTime(f * 0.94, mid + 0.3);
-    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
-    const og = ctx.createGain(); og.gain.value = 0.35;
+    o.frequency.setValueAtTime(f * 1.08, t);
+    o.frequency.setValueAtTime(f * 1.08, mid - 0.35);
+    o.frequency.linearRampToValueAtTime(f * 0.9, mid + 0.35);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 340;
+    const og = ctx.createGain(); og.gain.value = 0.6;
     o.connect(lp).connect(og).connect(out);
     o.start(t); o.stop(end + 0.05);
   }
@@ -145,8 +153,8 @@ export class Sound {
       const t = ctx.currentTime + k * 0.32, len = beeps > 1 ? 0.18 : 0.35 + Math.random() * 0.3;
       const env = ctx.createGain();
       env.gain.setValueAtTime(0, t);
-      env.gain.linearRampToValueAtTime(0.022, t + 0.02);
-      env.gain.setValueAtTime(0.022, t + len);
+      env.gain.linearRampToValueAtTime(0.014, t + 0.02);
+      env.gain.setValueAtTime(0.014, t + len);
       env.gain.linearRampToValueAtTime(0, t + len + 0.05);
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1100;
       for (const fr of [415, 520]) {
