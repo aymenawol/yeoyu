@@ -1,0 +1,8 @@
+# Event profiles (rule 6, stretch). Owner: Aymen.
+# During a window, adaptive controllers swap these parameters. Safety minimums
+# (walk_min_s from the profile, yellow, all-red, buffer, veh_min_green_s) are never lowered.
+
+event_egress:
+  - start_s: 1200
+    end_s: 2400
+    overrides: {walk_min_s: 12, ext_max_s: 10, hold_max_s: 20}

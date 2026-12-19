@@ -1,0 +1,64 @@
+# Simulation scenarios (docs/plan.md, Simulation). Owner: Aymen.
+# Each scenario starts from `defaults` and overrides what it lists.
+# Rates are per hour. Pedestrian mixes are shares of people by type
+# (types and their speeds in src/crosswalk/sim/pedestrians.py).
+
+defaults:
+  length_m: 20
+  duration_s: 3600
+  drain_s: 600
+  dt: 0.1
+  approach_m: 8
+  sensing: {miss_prob: 0.02, pos_sd_m: 0.2, speed_sd_mps: 0.08}
+  vehicles: {rate_per_h: 600, lanes: 2, headway_s: 2.0, startup_s: 2.0}
+
+core: [quiet_night, commute_peak, senior_zone_12m, senior_zone_30m, school_release, strip_tourists, bad_sensing]
+stretch: [event_egress, emergency_vehicle]
+quick: [quiet_night, senior_zone_12m, senior_zone_30m]
+
+scenarios:
+  quiet_night:
+    peds: [{rate_per_h: 20, mix: {adult: 0.85, older: 0.10, distracted: 0.05}}]
+    vehicles: {rate_per_h: 150}
+  commute_peak:
+    peds: [{rate_per_h: 300, mix: {adult: 0.85, older: 0.05, distracted: 0.10}}]
+    vehicles: {rate_per_h: 1000}
+  senior_zone_12m:
+    length_m: 12
+    peds: [{rate_per_h: 150, mix: {adult: 0.55, older: 0.30, mobility_aid: 0.10, distracted: 0.05}}]
+  senior_zone_30m:
+    length_m: 30
+    peds: [{rate_per_h: 150, mix: {adult: 0.55, older: 0.30, mobility_aid: 0.10, distracted: 0.05}}]
+  school_release:
+    peds:
+      - {rate_per_h: 60, mix: {adult: 0.9, older: 0.1}}
+      - {rate_per_h: 400, start_s: 1200, end_s: 2100, mix: {child: 0.9, adult: 0.1}}
+  strip_tourists:
+    peds: [{rate_per_h: 600, mix: {group: 0.55, adult: 0.30, distracted: 0.15}}]
+    vehicles: {rate_per_h: 1000}
+  bad_sensing:
+    # Senior zone at the default 20 m with 20% missed detections and a 5-minute camera outage.
+    peds: [{rate_per_h: 150, mix: {adult: 0.55, older: 0.30, mobility_aid: 0.10, distracted: 0.05}}]
+    sensing: {miss_prob: 0.20, pos_sd_m: 0.3, speed_sd_mps: 0.12, outages: [{start_s: 1800, end_s: 2100}]}
+  event_egress:
+    peds:
+      - {rate_per_h: 150, mix: {adult: 0.9, older: 0.1}}
+      - {rate_per_h: 2000, start_s: 1200, end_s: 2400, mix: {adult: 0.7, group: 0.2, distracted: 0.1}}
+    vehicles: {rate_per_h: 1000}
+    event: event_egress
+  emergency_vehicle:
+    peds: [{rate_per_h: 300, mix: {adult: 0.85, older: 0.05, distracted: 0.10}}]
+    vehicles: {rate_per_h: 1000}
+    emergencies: [{start_s: 900, end_s: 930}, {start_s: 2700, end_s: 2730}]
+
+# Sensitivity sweeps (rows named <scenario>@<param>=<value>), 10 seeds each.
+sweeps:
+  - {param: ext_max_s, values: [3, 6, 9, 13], scenario: senior_zone_30m, controllers: [extend_only, adaptive_A]}
+  - {param: group_size, values: [2, 4, 6, 8], scenario: commute_peak, controllers: [adaptive_A]}
+  - {param: hold_max_s, values: [15, 30, 45, 60], scenario: commute_peak, controllers: [adaptive_A]}
+
+# Crosswalk fix report thresholds (docs/plan.md: fix_cap_hit_rate 20%, an assumption).
+fix_report:
+  cap_hit_rate: 0.20       # flag a crossing above this share of cycles that ran out of extension
+  long_crossing_m: 25      # assumption: above the 20 m default, the cause is crossing length
+  slow_walker_share: 0.30  # at or above this share of older or mobility-aid walkers
