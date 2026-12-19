@@ -215,3 +215,10 @@ Append only. Each entry: date, who, decision, reason.
   only on the results screen, with an on/off button (a note icon) between the volume control and help,
   key N, remembered between visits. The results screen only fades the street down.
 
+## 2026-12-19 · Aymen (going public)
+
+- **SinD site file kept local.** `config/sites/sind_tianjin.yaml` holds crosswalk coordinates taken from the
+  SinD map, so it is not in the public repo or its history (dataset licence). Shadow mode still reads it
+  from that path: get a copy from Andre. Co-author emails use GitHub noreply addresses.
+- **Fresh public repo.** The original private repo is kept as `aymenawol/yeoyu-archive` with its pull
+  requests; this public one starts from the cleaned history.

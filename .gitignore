@@ -1,5 +1,7 @@
 # Data, video and generated results stay out of git
 data/raw/
+# Site files derived from the SinD map stay local (dataset licence); ask Andre for a copy
+config/sites/sind_*.yaml
 data/tracks/*
 !data/tracks/.gitkeep
 results/
