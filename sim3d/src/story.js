@@ -10,12 +10,12 @@ export const NAMES = {
 
 // One plain sentence per signal, for the scenario card and the menu.
 export const ABOUT = {
-  fixed: "Same timing every cycle, whether anyone is there or not.",
-  stub_fixed: "Same timing every cycle, whether anyone is there or not.",
-  actuated: "Only gives a walk when someone presses the button.",
-  extend_only: "A camera adds time for slow walkers, but never gives any back.",
-  adaptive_A: "Our design. Adds time for slow walkers, lets small groups cross together, and ends the walk early once everyone is across. Always runs the full countdown, so it works under today's rules.",
-  adaptive_B: "Like A, but it can also cut the flashing countdown short once the crossing is empty. Faster for cars, but needs a rule change.",
+  fixed: "Same timing every time.",
+  stub_fixed: "Same timing every time.",
+  actuated: "Walk only after the button is pressed.",
+  extend_only: "Adds time for slow walkers, never gives it back.",
+  adaptive_A: "Adds time for slow walkers, gives unused time back to cars. Works under today's rules.",
+  adaptive_B: "Like A, and also cuts the countdown short. Needs a rule change.",
 };
 
 // [title, one sentence, what to watch]
@@ -37,16 +37,6 @@ export function scenarioText(meta) {
   return /shadow|sind|^\d/.test(meta.scenario || "") ? RECORDED : [String(meta.scenario || "").replace(/_/g, " "), "", ""];
 }
 
-const STATE = {
-  VEH_GREEN: ["Cars go", "dont"], VEH_YELLOW: ["Changing", "dont"], ALL_RED: ["Changing", "dont"],
-  WALK: ["Walk", "walk"], CLEARANCE: ["Finish crossing", "flash"], BUFFER: ["Changing", "dont"],
-};
-const ICON = {
-  walk: '<svg viewBox="0 0 16 16"><circle cx="8.6" cy="2.4" r="1.6"/><path d="M8 4.6 6.4 9.2 4.4 14M6.4 9.2l3 1.6.9 3.8M7.6 5.4 4.9 7.6M8.2 5.4l2.9 2" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  dont: '<svg viewBox="0 0 16 16"><path d="M5 14V7.2a1 1 0 0 1 2 0V3a1 1 0 0 1 2 0v4-5a1 1 0 0 1 2 0v5.4-3.6a1 1 0 0 1 2 0V10c0 2.4-1.6 4-4 4z"/></svg>',
-};
-ICON.flash = ICON.dont;
-
 // Lower thirds: [tag, text, class, priority]. A note only replaces a higher-priority one after it has had its time.
 const PRI = { bad: 3, ext: 2, warn: 2, good: 1, dim: 1 };
 const HOLD_S = 5;
@@ -59,8 +49,6 @@ export class StoryPanel {
     this.el.innerHTML = `
       <div class="bug">
         <div class="bug-who"></div>
-        <div class="bug-main"><i class="glyph"></i><span class="state"></span><span class="clock"></span></div>
-        <div class="bug-line"><i></i></div>
         <div class="bug-foot"><span>Left in the road at red</span><b>0</b></div>
       </div>
       <div class="lt"><span class="lt-tag"></span><span class="lt-text"></span><button class="hide-text" type="button">Hide</button></div>`;
@@ -108,15 +96,8 @@ export class StoryPanel {
     }
     for (const k of ticks) for (const e of k.events || []) this._event(e, k);
 
-    const [word, icon] = STATE[ph] || [ph, "dont"];
-    const hold = ph === "VEH_GREEN" && (tick.time_left_s > 900 || tick.time_left_s <= 0.05);
-    const left = Math.max(0, tick.time_left_s);
-    const clock = hold ? "" : String(Math.ceil(left));
+    // The light itself (walk, hand, countdown) is on the poles in the scene, not repeated here.
     const s = this._shown;
-    if (s.word !== word) { this.q(".state").textContent = word; s.word = word; }
-    if (s.icon !== icon) { this.q(".glyph").innerHTML = ICON[icon]; this.q(".bug").dataset.s = icon; s.icon = icon; }
-    if (s.clock !== clock) { this.q(".clock").textContent = clock; s.clock = clock; }
-    this.q(".bug-line i").style.transform = `scaleX(${hold ? 1 : Math.min(1, left / this.phaseLen).toFixed(3)})`;
     if (s.stranded !== this.stranded) {
       this.q(".bug-foot b").textContent = this.stranded;
       this.q(".bug-foot").classList.toggle("bad", this.stranded > 0);
