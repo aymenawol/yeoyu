@@ -244,4 +244,10 @@ Append only. Each entry: date, who, decision, reason.
   point. A drop-in clears older snapshots so a later rewind never loses it.
 - **Captions button replaced** by a small white "Hide" under the scenario card and under each caption;
   it hides both for the visit, and L brings them back.
+- **Less text, more scene.** The top-left box keeps only the signal's name and "Left in the road at
+  red"; the light state, countdown and time bar it repeated are left to the scene: the pole heads (walk,
+  hand, countdown) and new floor LED strips at both kerb edges (green to walk, flashing as it ends, red
+  to wait, as on Korean smart crosswalks), which read from any camera. The scenario card is now the
+  signal name(s), the title, one line about the place and one line about the signal; the "watch" line,
+  the left/right sentence and the colour key are gone.
 

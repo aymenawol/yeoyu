@@ -486,25 +486,18 @@ function setMode(mode) {
   start();
 }
 
-// A card that says what this scenario is and what to watch for. The simulation waits behind it.
+// A card that says what this scenario is and what the signal does. The simulation waits behind it.
 function showIntro() {
   const metas = state.worlds.map((w) => w.meta);
   if (!metas.length) return;
-  const [title, what, watch] = scenarioText(metas[0]);
+  const [title, what] = scenarioText(metas[0]);
   const box = $("#intro");
-  box.querySelector(".kicker").textContent = metas.length > 1 ? "Side by side" : NAMES[metas[0].controller] || metas[0].controller;
-  box.querySelector(".watch").dataset.label = "Watch";
+  const name = (m) => NAMES[m.controller] || m.controller;
+  box.querySelector(".kicker").textContent = metas.map(name).join(" vs ");
   box.querySelector("h1").textContent = title;
   box.querySelector(".what").textContent = what;
-  box.querySelector(".watch").textContent = watch;
-  box.querySelector(".watch").classList.toggle("hidden", !watch);
-  box.querySelector(".cmp").textContent = metas.length > 1
-    ? `Left: ${NAMES[metas[0].controller] || metas[0].controller}. Right: ${NAMES[metas[1].controller] || metas[1].controller}. Same people, same moment.`
-    : "";
-  // What the signal being shown does (the right-hand one when comparing).
-  const c = metas[metas.length - 1].controller, sig = box.querySelector(".sig");
-  sig.innerHTML = "";
-  if (ABOUT[c]) { const b = document.createElement("b"); b.textContent = `${NAMES[c] || c}: `; sig.append(b, ABOUT[c]); }
+  // One line on what the signal being shown does (the right-hand one when comparing).
+  box.querySelector(".sig").textContent = ABOUT[metas[metas.length - 1].controller] || "";
   // The first time a scenario appears it opens in the middle of the screen, then settles bottom left.
   // After that it opens straight in the bottom left.
   clearTimeout(showIntro.settle);

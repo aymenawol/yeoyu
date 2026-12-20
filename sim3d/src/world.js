@@ -130,6 +130,14 @@ export class CrossingWorld {
         new THREE.MeshStandardMaterial({ color: "#9b8a5c", roughness: 0.7 }));
       tactile.position.set(0, KERB_H + 0.006, sz * (L / 2 + 0.6));
       s.add(tactile);
+      // Floor LED strip along the kerb edge (as on Korean smart crosswalks): green to walk, red to wait.
+      // Shows the walk state from any camera, where the pole heads face across the road.
+      const led = new THREE.Mesh(new THREE.BoxGeometry(BAND * 2, 0.03, 0.16),
+        new THREE.MeshBasicMaterial({ color: "#ff3b30", toneMapped: false }));
+      led.position.set(0, KERB_H + 0.015, sz * (L / 2 + 0.12));
+      led.userData.keep = true;
+      s.add(led);
+      (this.floorLeds ||= []).push(led);
     }
 
     // Markings.
@@ -305,6 +313,9 @@ export class CrossingWorld {
     const lerpLeft = a.phase === b.phase ? a.time_left_s + (b.time_left_s - a.time_left_s) * alpha : tick.time_left_s;
     const count = ph === "WALK" ? Math.ceil(lerpLeft + this.meta.clear_s) : ph === "CLEARANCE" ? Math.ceil(lerpLeft) : null;
     for (const h of this.pedHeads) h.set(pedState, count, t);
+    const flashOn = pedState !== "flash" || (t % 1) < 0.5;
+    const ledCol = pedState === "dont" ? 0xc4241b : flashOn ? 0x2bea6a : 0x0b2a16;
+    for (const led of this.floorLeds || []) led.material.color.setHex(ledCol);
     const veh = ph === "VEH_GREEN" ? "green" : ph === "VEH_YELLOW" ? "yellow" : "red";
     for (const h of this.vehHeads) h.set(veh);
     if (this._lastPhase !== ph) { out.push({ type: "phase", phase: ph, prev: this._lastPhase }); this._lastPhase = ph; }
